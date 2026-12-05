@@ -1,0 +1,102 @@
+/**
+ * Sinhala for the course content. Each module's English stays in src/course; the overlays in
+ * ./si mirror it (lessons in order, tasks by id). Anything missing falls back to English.
+ * Excel's own command and button names stay in English, as students will see them in Excel.
+ */
+import type { CourseModule, LearnSection, Task } from '../course/types';
+import { translateMsg, type Lang } from './lang';
+import { MSG_SI } from './msg-si';
+import m1 from './si/m1';
+import m2 from './si/m2';
+import m3 from './si/m3';
+import m4 from './si/m4';
+import m5 from './si/m5';
+import m6 from './si/m6';
+import m7 from './si/m7';
+
+export interface LearnSi {
+  title?: string;
+  body?: string[];
+  /** Descriptions of the shortcuts, in order (the keys themselves stay as they are). */
+  keys?: string[];
+  table?: { head?: string[]; rows?: string[][] };
+  tip?: string;
+}
+
+export interface TaskSi {
+  title?: string;
+  steps?: string[];
+  hints?: string[];
+  success?: string;
+  quiz?: { q?: string; options?: string[]; why?: string }[];
+}
+
+export interface ModuleSi {
+  title?: string;
+  tagline?: string;
+  learn?: LearnSi[];
+  tasks?: Record<string, TaskSi>;
+  /** Check messages of this module (exact sentences or {0} templates). */
+  msgs?: Record<string, string>;
+}
+
+export const COURSE_SI: Record<string, ModuleSi> = { m1, m2, m3, m4, m5, m6, m7 };
+
+const each = <T>(en: T[], si: (T | undefined)[] | undefined): T[] => en.map((x, i) => si?.[i] ?? x);
+
+function learnSection(en: LearnSection, si: LearnSi | undefined): LearnSection {
+  if (!si) return en;
+  return {
+    title: si.title ?? en.title,
+    body: en.body && each(en.body, si.body),
+    keys: en.keys && en.keys.map(([k, d], i) => [k, si.keys?.[i] ?? d] as [string, string]),
+    table: en.table && {
+      head: each(en.table.head, si.table?.head),
+      rows: en.table.rows.map((r, i) => each(r, si.table?.rows?.[i])),
+    },
+    tip: si.tip ?? en.tip,
+  };
+}
+
+function task(en: Task, si: TaskSi | undefined): Task {
+  if (!si) return en;
+  return {
+    ...en,
+    title: si.title ?? en.title,
+    steps: each(en.steps, si.steps),
+    hints: each(en.hints, si.hints),
+    success: si.success ?? en.success,
+    quiz: en.quiz?.map((q, i) => {
+      const s = si.quiz?.[i];
+      return s ? { ...q, q: s.q ?? q.q, options: each(q.options, s.options), why: s.why ?? q.why } : q;
+    }),
+  };
+}
+
+const cache = new Map<CourseModule, CourseModule>();
+
+/** The module with its text in the given language (checks and workbook unchanged). */
+export function localize(mod: CourseModule, lang: Lang): CourseModule {
+  if (lang === 'en') return mod;
+  const hit = cache.get(mod);
+  if (hit) return hit;
+  const si = COURSE_SI[mod.id];
+  const out: CourseModule = !si
+    ? mod
+    : {
+        ...mod,
+        title: si.title ?? mod.title,
+        tagline: si.tagline ?? mod.tagline,
+        learn: mod.learn.map((s, i) => learnSection(s, si.learn?.[i])),
+        tasks: mod.tasks.map((t) => task(t, si.tasks?.[t.id])),
+      };
+  cache.set(mod, out);
+  return out;
+}
+
+/** A check or grid message in the given language. */
+export function msgIn(lang: Lang, msg: string, moduleId?: string): string {
+  if (lang === 'en') return msg;
+  const own = moduleId ? COURSE_SI[moduleId]?.msgs : undefined;
+  return translateMsg(msg, own ? [own, MSG_SI] : [MSG_SI]);
+}

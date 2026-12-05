@@ -1,0 +1,179 @@
+import { addr, parseAddr, rangeAddr, selRange } from '../engine/addr';
+import { cellText } from '../engine/format';
+import { SheetCalc } from '../engine/formula';
+import { makeSheet, withCells } from '../engine/sheet';
+import type { Cell, CellStyle, Rng, Sheet, Value, Workbook } from '../engine/types';
+import type { GridEvent } from '../grid/events';
+
+export interface CheckResult {
+  pass: boolean;
+  msg?: string;
+}
+
+export interface SheetView {
+  cell(a: string): Cell | undefined;
+  value(a: string): Value;
+  text(a: string): string;
+  sel: Rng;
+  selAddr: string;
+  active: string;
+  /** The sheet itself, for checking tables, rules, charts, page setup… */
+  raw: Sheet;
+  /** Formula text of a cell without "=", upper-cased and without spaces ('' if none) */
+  formula(a: string): string;
+}
+
+export interface CheckCtx {
+  wb: Workbook;
+  log: GridEvent[];
+  activeSheet: string;
+  sheet(name: string): SheetView;
+  /** Quiz answers: key `${taskId}:${question index}` → option index */
+  answers: Record<string, number>;
+}
+
+export interface QuizQuestion {
+  q: string;
+  options: string[];
+  answer: number;
+  why: string;
+}
+
+export interface Task {
+  id: string;
+  title: string;
+  /** Sheet that opens when the learner picks this task */
+  sheet: string;
+  /** Rich text: **bold**, `A1`, [[Ctrl + Down]] for keys */
+  steps: string[];
+  hints: string[];
+  success: string;
+  /** Multiple-choice questions answered in the task panel */
+  quiz?: QuizQuestion[];
+  check(ctx: CheckCtx): CheckResult;
+}
+
+export interface LearnSection {
+  title: string;
+  body?: string[];
+  keys?: [string, string][];
+  table?: { head: string[]; rows: string[][] };
+  tip?: string;
+}
+
+export interface CourseModule {
+  id: string;
+  num: number;
+  title: string;
+  tagline: string;
+  minutes: number;
+  available: boolean;
+  /** Bump when the starting workbook changes, so saved copies of the old one are discarded. */
+  version: number;
+  learn: LearnSection[];
+  tasks: Task[];
+  build(): Workbook;
+}
+
+/* ---------------------------------------------------------------- helpers */
+
+export function makeCtx(wb: Workbook, log: GridEvent[], answers: Record<string, number> = {}): CheckCtx {
+  const views = new Map<string, SheetView>();
+  return {
+    wb,
+    log,
+    answers,
+    activeSheet: wb.sheets[wb.active].name,
+    sheet(name) {
+      let v = views.get(name);
+      if (v) return v;
+      const s = wb.sheets.find((x) => x.name === name)!;
+      const calc = new SheetCalc(s);
+      const at = (a: string) => parseAddr(a)!;
+      v = {
+        cell: (a) => {
+          const p = at(a);
+          return s.cells[`${p.r},${p.c}`];
+        },
+        value: (a) => {
+          const p = at(a);
+          return calc.value(p.r, p.c);
+        },
+        text: (a) => {
+          const p = at(a);
+          return cellText(calc.value(p.r, p.c), s.cells[`${p.r},${p.c}`]);
+        },
+        formula: (a) => {
+          const p = at(a);
+          const f = s.cells[`${p.r},${p.c}`]?.f;
+          return f === undefined ? '' : f.replace(/\s+/g, '').toUpperCase();
+        },
+        raw: s,
+        sel: selRange(s.sel),
+        selAddr: rangeAddr(selRange(s.sel)),
+        active: addr(s.sel.active.r, s.sel.active.c),
+      };
+      views.set(name, v);
+      return v;
+    },
+  };
+}
+
+export type CellSpec = string | number | boolean | null | Cell;
+
+const toCell = (x: CellSpec): Cell | null => {
+  if (x === null || x === '') return null;
+  if (typeof x === 'object') return x;
+  if (typeof x === 'string' && x.startsWith('=')) return { f: x.slice(1) };
+  return { v: x };
+};
+
+export const hdr = (v: string): Cell => ({ v, s: { bold: true, fill: 'header' } });
+export const input = (v?: string | number): Cell => ({ ...(v === undefined ? {} : { v }), s: { fill: 'input' } });
+export const styled = (v: CellSpec, s: CellStyle, extra: Partial<Cell> = {}): Cell => ({
+  ...(toCell(v) ?? {}),
+  s,
+  ...extra,
+});
+
+/** Build a sheet from rows of values, starting at A1. */
+export function sheetFrom(name: string, rows: CellSpec[][], opts: Partial<Sheet> = {}): Sheet {
+  const changes: [number, number, Cell | null][] = [];
+  rows.forEach((row, r) =>
+    row.forEach((x, c) => {
+      const cell = toCell(x);
+      if (cell) changes.push([r, c, cell]);
+    }),
+  );
+  return withCells(makeSheet(name, opts), changes);
+}
+
+/** Put extra cells on a sheet by address. */
+export function place(s: Sheet, cells: Record<string, CellSpec>): Sheet {
+  return withCells(
+    s,
+    Object.entries(cells).map(([a, x]) => {
+      const p = parseAddr(a)!;
+      return [p.r, p.c, toCell(x)];
+    }),
+  );
+}
+
+export const usedKeys = (log: GridEvent[], sheet: string, combos: string[]) =>
+  log.some((e) => e.type === 'nav' && e.sheet === sheet && combos.includes(e.combo));
+
+export const editedVia = (log: GridEvent[], sheet: string, via: string) =>
+  log.some((e) => e.type === 'edit' && e.sheet === sheet && e.via === via);
+
+/** Ribbon / dialog commands the learner ran on a sheet (see Grid's cmd events). */
+export const cmds = (log: GridEvent[], sheet: string, name: string) =>
+  log.filter((e): e is Extract<GridEvent, { type: 'cmd' }> => e.type === 'cmd' && e.sheet === sheet && e.name === name);
+
+/** Pass when every quiz question of the task is answered correctly. */
+export function quizCheck(taskId: string, quiz: QuizQuestion[], answers: Record<string, number>): CheckResult {
+  const missing = quiz.findIndex((_, i) => answers[`${taskId}:${i}`] === undefined);
+  if (missing >= 0) return { pass: false, msg: `Answer question ${missing + 1} first.` };
+  const wrong = quiz.findIndex((q, i) => answers[`${taskId}:${i}`] !== q.answer);
+  if (wrong >= 0) return { pass: false, msg: `Question ${wrong + 1} isn't right yet. Read the explanation and try again.` };
+  return { pass: true };
+}
