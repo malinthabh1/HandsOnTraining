@@ -21,6 +21,8 @@ export interface SheetView {
   raw: Sheet;
   /** Formula text of a cell without "=", upper-cased and without spaces ('' if none) */
   formula(a: string): string;
+  /** The sheet's calculator (knows the workbook's names and other sheets). */
+  calc: SheetCalc;
 }
 
 export interface CheckCtx {
@@ -70,6 +72,8 @@ export interface CourseModule {
   available: boolean;
   /** Bump when the starting workbook changes, so saved copies of the old one are discarded. */
   version: number;
+  /** Which course the module belongs to (Basics when left out). */
+  course?: 'advanced';
   learn: LearnSection[];
   tasks: Task[];
   build(): Workbook;
@@ -88,7 +92,7 @@ export function makeCtx(wb: Workbook, log: GridEvent[], answers: Record<string, 
       let v = views.get(name);
       if (v) return v;
       const s = wb.sheets.find((x) => x.name === name)!;
-      const calc = new SheetCalc(s);
+      const calc = new SheetCalc(s, wb);
       const at = (a: string) => parseAddr(a)!;
       v = {
         cell: (a) => {
@@ -109,6 +113,7 @@ export function makeCtx(wb: Workbook, log: GridEvent[], answers: Record<string, 
           return f === undefined ? '' : f.replace(/\s+/g, '').toUpperCase();
         },
         raw: s,
+        calc,
         sel: selRange(s.sel),
         selAddr: rangeAddr(selRange(s.sel)),
         active: addr(s.sel.active.r, s.sel.active.c),

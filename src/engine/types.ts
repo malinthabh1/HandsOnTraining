@@ -31,7 +31,7 @@ export interface Cell {
 }
 
 export interface CellError {
-  error: '#DIV/0!' | '#NAME?' | '#REF!' | '#VALUE!' | '#N/A' | '#NUM!';
+  error: '#DIV/0!' | '#NAME?' | '#REF!' | '#VALUE!' | '#N/A' | '#NUM!' | '#SPILL!' | '#CALC!';
 }
 
 export type Value = number | string | boolean | null | CellError;
@@ -56,7 +56,7 @@ export interface Selection {
   more?: Rng[];
 }
 
-export type CfKind = 'gt' | 'lt' | 'between' | 'eq' | 'text' | 'dup' | 'top' | 'bottom' | 'aboveAvg' | 'dataBar' | 'colorScale';
+export type CfKind = 'gt' | 'lt' | 'between' | 'eq' | 'text' | 'dup' | 'top' | 'bottom' | 'aboveAvg' | 'dataBar' | 'colorScale' | 'formula';
 export type CfStyle = 'red' | 'yellow' | 'green';
 
 export interface CfRule {
@@ -66,6 +66,8 @@ export interface CfRule {
   v1?: number | string;
   v2?: number;
   style?: CfStyle;
+  /** 'formula' rules: written for the top-left cell of the range, without "=" */
+  f?: string;
 }
 
 export interface TableDef {
@@ -86,6 +88,8 @@ export interface FilterDef {
 export interface ValidationDef {
   range: Rng;
   list: string[];
+  /** A formula source such as $G$2# or $A$2:$A$9 (without "="): the list is read from it */
+  source?: string;
 }
 
 export type ChartKind = 'column' | 'bar' | 'line' | 'pie';
@@ -101,9 +105,20 @@ export interface ChartDef {
   h: number;
   dataLabels: boolean;
   legend: boolean;
+  /** Combo chart: series (by index) drawn as a line over the columns */
+  lineSeries?: number[];
 }
 
 export type Agg = 'sum' | 'count' | 'average' | 'max' | 'min';
+
+/** Show Values As: how a value field is displayed */
+export type ShowAs = 'none' | 'pctTotal' | 'running' | 'rank';
+
+export interface PivotValue {
+  field: string;
+  agg: Agg;
+  showAs?: ShowAs;
+}
 
 export interface PivotDef {
   id: string;
@@ -111,7 +126,9 @@ export interface PivotDef {
   at: Pt;
   rows: string[];
   cols: string[];
-  values: { field: string; agg: Agg }[];
+  values: PivotValue[];
+  /** Date field grouped into weeks (7 days from the first date) or months */
+  group?: { field: string; by: 'week' | 'month' };
   filter?: { field: string; value: string | null };
   /** A slicer: clickable buttons that filter the pivot by one field */
   slicer?: { field: string; value: string | null; x: number; y: number };
@@ -151,11 +168,29 @@ export interface Sheet {
   page?: PageSetup;
   comments?: Record<string, CommentDef>;
   protected?: boolean;
+  /** Gridlines turned off (View › Gridlines) */
+  noGrid?: boolean;
+}
+
+/** A step recorded by Automate › Record Actions */
+export type ScriptStep =
+  | { kind: 'sort'; sheet: string; range: Rng; col: number; desc: boolean; header: boolean }
+  | { kind: 'format'; sheet: string; range: Rng; fmt: NumFmt; dec?: number }
+  | { kind: 'value'; sheet: string; r: number; c: number; text: string }
+  | { kind: 'refresh'; sheet: string };
+
+export interface ScriptDef {
+  name: string;
+  steps: ScriptStep[];
 }
 
 export interface Workbook {
   sheets: Sheet[];
   active: number;
+  /** Defined names: name → what it refers to, as a formula without "=" (e.g. Data!$K$2, or LAMBDA(…)) */
+  names?: Record<string, string>;
+  /** Office Scripts saved with the workbook */
+  scripts?: ScriptDef[];
 }
 
 export const isError = (v: unknown): v is CellError =>

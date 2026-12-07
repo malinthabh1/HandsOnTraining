@@ -20,8 +20,9 @@ import {
   type SortKey,
 } from '../engine/data';
 import { flashFill } from '../engine/flashfill';
+import { runScript, scriptCode } from '../engine/scripts';
 import { cellText, defaultDec, isTextNumber, parseInput, rawText } from '../engine/format';
-import { SheetCalc, formulaProblem, shiftFormula, textToNumber, tokenize } from '../engine/formula';
+import { SheetCalc, formulaProblem, normalizeFormula, shiftFormula, textToNumber, tokenize } from '../engine/formula';
 import { ROW_H, colW, ctrlJump, currentRegion, filled, hasContent, replaceSheet, usedRange, withCells, makeSheet } from '../engine/sheet';
 import {
   isError,
@@ -33,15 +34,19 @@ import {
   type PivotDef,
   type Pt,
   type Rng,
+  type ScriptStep,
   type Selection,
   type Sheet,
   type TableDef,
+  type ValidationDef,
   type Workbook,
 } from '../engine/types';
 import { ChartBox, chartData } from './ChartView';
 import {
   Alert,
   CfDialog,
+  CfFormulaDialog,
+  CreateNamesDialog,
   DupsDialog,
   FilterMenu,
   FindDialog,
@@ -49,10 +54,12 @@ import {
   GoToDialog,
   GoToSpecialDialog,
   Modal,
+  NameManagerDialog,
   PasteSpecialDialog,
   PivotDialog,
   PrintTitlesDialog,
   ProtectDialog,
+  ScriptDialog,
   ShareDialog,
   SortDialog,
   TableDialog,
@@ -183,7 +190,11 @@ export default function Grid({ wb, onChange, onEvent, onUndo, onRedo, canUndo, c
   const [msg, setMsg] = useState<string | null>(null);
   const [nameText, setNameText] = useState<string | null>(null);
   const [warnOpen, setWarnOpen] = useState(false);
-  const [gridlines, setGridlines] = useState(true);
+  const gridlines = !sheet.noGrid;
+  /** Steps captured while Automate › Record Actions is on */
+  const [recording, setRecording] = useState(false);
+  const recRef = useRef<ScriptStep[] | null>(null);
+  const record = (st: ScriptStep) => recRef.current?.push(st);
   const [dialog, setDialog] = useState<DialogState | null>(null);
   const [chartSel, setChartSel] = useState<string | null>(null);
   const [filterMenu, setFilterMenu] = useState<{ col: number; x: number; y: number } | null>(null);
@@ -216,7 +227,7 @@ export default function Grid({ wb, onChange, onEvent, onUndo, onRedo, canUndo, c
   const latest = useRef(wb);
   latest.current = wb;
 
-  const calc = useMemo(() => new SheetCalc(sheet), [sheet.cells, sheet.hiddenRows, sheet.tables]); // eslint-disable-line react-hooks/exhaustive-deps
+  const calc = useMemo(() => new SheetCalc(sheet, wb), [wb.sheets, wb.names]); // eslint-disable-line react-hooks/exhaustive-deps
   const looks = useMemo(() => cfLooks(sheet, calc), [calc, sheet.cf]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const colX = useMemo(() => {
@@ -332,6 +343,14 @@ export default function Grid({ wb, onChange, onEvent, onUndo, onRedo, canUndo, c
   const pivotAt = (r: number, c: number): PivotDef | undefined =>
     (sheet.pivots ?? []).find((p) => (p.out && inRng(p.out, r, c)) || (p.at.r === r && p.at.c === c));
   const validationAt = (r: number, c: number) => (sheet.validations ?? []).find((v) => inRng(v.range, r, c));
+  /** The choices of a drop-down: typed, or read from cells such as $G$2# */
+  const dvList = (dv: ValidationDef): string[] =>
+    dv.source
+      ? calc
+          .evalList(dv.source)
+          .filter((v) => v !== null && v !== '' && !isError(v))
+          .map((v) => cellText(v, undefined))
+      : dv.list;
 
   /** The block a data command works on: the table, or the region around the active cell. */
   function dataRegion(): { g: Rng; header: boolean } {
@@ -373,13 +392,14 @@ export default function Grid({ wb, onChange, onEvent, onUndo, onRedo, canUndo, c
     const a = sh.sel.active;
     // Data validation: only values from the list are allowed.
     const dv = validationAt(a.r, a.c);
-    if (dv && text.trim() && !dv.list.some((x) => x.toLowerCase() === text.trim().toLowerCase())) {
-      alert('Microsoft Excel', `This value doesn't match the data validation restrictions defined for this cell. Choose one of: ${dv.list.join(', ')}.`);
+    const dvl = dv ? dvList(dv) : [];
+    if (dv && text.trim() && !dvl.some((x) => x.toLowerCase() === text.trim().toLowerCase())) {
+      alert('Microsoft Excel', `This value doesn't match the data validation restrictions defined for this cell. Choose one of: ${dvl.join(', ')}.`);
       return false;
     }
     const targets = all ? ranges.flatMap((g) => [...cellsIn(g)]) : [a];
     const changes: Change[] = targets.map((p) => {
-      const parsed = parseInput(dv ? dv.list.find((x) => x.toLowerCase() === text.trim().toLowerCase()) ?? text : text, sh.cells[key(p.r, p.c)]);
+      const parsed = parseInput(dv ? dvl.find((x) => x.toLowerCase() === text.trim().toLowerCase()) ?? text : text, sh.cells[key(p.r, p.c)]);
       if (parsed?.f !== undefined && (p.r !== a.r || p.c !== a.c)) parsed.f = shiftFormula(parsed.f, p.r - a.r, p.c - a.c);
       if (parsed && sh.cells[key(p.r, p.c)]?.locked === false) parsed.locked = false;
       if (parsed && sh.cells[key(p.r, p.c)]?.dec !== undefined) parsed.dec = sh.cells[key(p.r, p.c)]!.dec;
@@ -434,6 +454,7 @@ export default function Grid({ wb, onChange, onEvent, onUndo, onRedo, canUndo, c
     } else if (all) nextSel = sh.sel;
     const ok = applyCells(changes, all ? 'ctrlEnter' : 'type', all ? range : norm(a, a), nextSel, patch);
     if (!ok) return true;
+    if (!all) record({ kind: 'value', sheet: sh.name, r: a.r, c: a.c, text });
     if (clip && !clip.cut) setClip(null);
     focusGrid();
     return true;
@@ -467,6 +488,19 @@ export default function Grid({ wb, onChange, onEvent, onUndo, onRedo, canUndo, c
     return /[=(,+\-*/^&<>:]$/.test(before);
   }
 
+  /** Clicking a PivotTable value while typing a formula writes GETPIVOTDATA, as Excel does. */
+  function pivotRef(anchor: Pt, focus: Pt): string | null {
+    if (anchor.r !== focus.r || anchor.c !== focus.c) return null;
+    const p = pivotAt(anchor.r, anchor.c);
+    if (!p?.out || p.cols.length || anchor.r <= p.at.r || anchor.c <= p.at.c) return null;
+    const field = String(calc.value(p.at.r, anchor.c) ?? '');
+    const item = String(calc.value(anchor.r, p.at.c) ?? '').trim();
+    if (!field || !item) return null;
+    const at = `$${colName(p.at.c)}$${p.at.r + 1}`;
+    if (item.toLowerCase() === 'grand total') return `GETPIVOTDATA("${field}",${at})`;
+    return `GETPIVOTDATA("${field}",${at},"${p.rows[0] ?? ''}","${item}")`;
+  }
+
   function pointAt(anchor: Pt, focus: Pt) {
     if (!editing) return;
     const el = editorEl();
@@ -475,7 +509,7 @@ export default function Grid({ wb, onChange, onEvent, onUndo, onRedo, canUndo, c
     const t = tableAt(a.r, a.c, false);
     if (t && anchor.r === focus.r && anchor.c === focus.c && anchor.r === a.r && a.r > t.range.r1 && inRng(t.range, anchor.r, anchor.c) && anchor.r > t.range.r1) {
       ref = `[@${String(calc.value(t.range.r1, anchor.c) ?? '')}]`;
-    } else ref = rangeAddr(norm(anchor, focus));
+    } else ref = pivotRef(anchor, focus) ?? rangeAddr(norm(anchor, focus));
     const p = pointing.current;
     const pos = el?.selectionStart ?? editing.text.length;
     const s = p && p.e === pos ? p.s : pos;
@@ -729,6 +763,7 @@ export default function Grid({ wb, onChange, onEvent, onUndo, onRedo, canUndo, c
   }
 
   function setFormat(fmt: NumFmt, dec?: number) {
+    record({ kind: 'format', sheet: cur().name, range: selRange(cur().sel), fmt, ...(dec !== undefined ? { dec } : {}) });
     eachCell((cell) => {
       const next: Cell = { ...cell, fmt };
       if (dec === undefined) delete next.dec;
@@ -845,6 +880,7 @@ export default function Grid({ wb, onChange, onEvent, onUndo, onRedo, canUndo, c
     commitSheet(next, true);
     onEvent({ type: 'edit', sheet: next.name, range: g, via: 'sort' });
     cmdEvent('sort', keys.map((k) => `${k.col}:${k.desc ? 'desc' : 'asc'}`).join(','));
+    if (keys.length === 1) record({ kind: 'sort', sheet: next.name, range: g, col: keys[0].col, desc: keys[0].desc, header });
     focusGrid();
   }
 
@@ -991,7 +1027,7 @@ export default function Grid({ wb, onChange, onEvent, onUndo, onRedo, canUndo, c
     const src = latest.current.sheets.find((s) => s.name === def.source.sheet);
     if (!src) return alert('PivotTable', `The source sheet "${def.source.sheet}" is missing.`);
     commitSheet(refreshPivot(sh, src, def), true);
-    cmdEvent('pivotFields', JSON.stringify({ rows: def.rows, cols: def.cols, values: def.values, filter: def.filter, slicer: def.slicer?.value }));
+    cmdEvent('pivotFields', JSON.stringify({ rows: def.rows, cols: def.cols, values: def.values, filter: def.filter, slicer: def.slicer?.value, group: def.group }));
   }
 
   function insertChart(kind: ChartKind) {
@@ -1027,6 +1063,41 @@ export default function Grid({ wb, onChange, onEvent, onUndo, onRedo, canUndo, c
   /* ------------------------------------------------------------- commands */
 
   const selChart = (sheet.charts ?? []).find((c) => c.id === chartSel) ?? null;
+
+  /** Why a name can't be used (or null): Excel's rules, simplified. */
+  function nameProblem(n: string, old?: string, quiet = false): string | null {
+    if (!/^[A-Za-z_\\][A-Za-z0-9_.]*$/.test(n)) return 'A name starts with a letter or underscore and has no spaces, e.g. TargetEff.';
+    if (/^[A-Za-z]{1,3}\d+$/.test(n) || /^[RrCc]$/.test(n)) return `"${n}" looks like a cell address. Pick another name.`;
+    if (quiet) return null;
+    const clash = Object.keys(latest.current.names ?? {}).find((x) => x.toLowerCase() === n.toLowerCase() && x !== old);
+    return clash ? `The name "${clash}" already exists.` : null;
+  }
+
+  const sheetRef = (name: string) => (/^[A-Za-z_][A-Za-z0-9_.]*$/.test(name) ? name : `'${name.replace(/'/g, "''")}'`);
+  const absRange = (g: Rng) => (g.r1 === g.r2 && g.c1 === g.c2 ? `$${colName(g.c1)}$${g.r1 + 1}` : `$${colName(g.c1)}$${g.r1 + 1}:$${colName(g.c2)}$${g.r2 + 1}`);
+
+  function defineFromNameBox(n: string) {
+    const sh = cur();
+    const g = selRange(sh.sel);
+    const ref = `${sheetRef(sh.name)}!${absRange(g)}`;
+    commitWb({ ...latest.current, names: { ...(latest.current.names ?? {}), [n]: ref } }, true);
+    cmdEvent('defineName', `${n}=${ref}`);
+    setMsg(`Name "${n}" now refers to ${ref}. Use it in formulas, e.g. =${n}*2.`);
+  }
+
+  function goToName(n: string) {
+    const ref = latest.current.names?.[n] ?? '';
+    const m = /^(?:'((?:[^']|'')+)'|([^!]+))!(.+)$/.exec(ref);
+    const target = m ? (m[1]?.replace(/''/g, "'") ?? m[2]) : cur().name;
+    const g = parseRange((m ? m[3] : ref).replace(/\$/g, ''));
+    if (!g) return setMsg(`${n} is not a range (it is =${ref}), so there's nothing to go to.`);
+    const i = latest.current.sheets.findIndex((x) => x.name.toLowerCase() === target.toLowerCase());
+    if (i < 0) return;
+    if (i !== latest.current.active) switchSheet(i, 'click');
+    const sh = latest.current.sheets[i];
+    commitSheet({ ...sh, sel: { active: { r: g.r1, c: g.c1 }, focus: { r: g.r2, c: g.c2 } } }, false);
+    onEvent({ type: 'namebox', sheet: sh.name, target: n });
+  }
 
   function runCmd(name: string, arg?: string) {
     setMsg(null);
@@ -1181,6 +1252,7 @@ export default function Grid({ wb, onChange, onEvent, onUndo, onRedo, canUndo, c
         const pv = pivotAt(a.r, a.c) ?? cur().pivots?.[0];
         if (!pv) return;
         updatePivot(pv);
+        record({ kind: 'refresh', sheet: cur().name });
         return setMsg('PivotTable refreshed from its source data.');
       }
       case 'pivotPane':
@@ -1247,6 +1319,55 @@ export default function Grid({ wb, onChange, onEvent, onUndo, onRedo, canUndo, c
         return setDialog({ kind: 'share' });
       case 'insertFn':
         return startEdit(arg ? `=${arg}(` : '=', 'enter');
+      case 'nameManager':
+        return setDialog({ kind: 'names' });
+      case 'createNames':
+        return setDialog({ kind: 'createNames' });
+      case 'cfFormula':
+        if (sheetLocked()) return;
+        return setDialog({ kind: 'cfFormula' });
+      case 'chartSeriesLine': {
+        if (!selChart) return;
+        const i = Number(arg);
+        patchChart(selChart.id, (c) => {
+          const on = (c.lineSeries ?? []).includes(i);
+          const lineSeries = on ? (c.lineSeries ?? []).filter((x) => x !== i) : [...(c.lineSeries ?? []), i];
+          return { ...c, kind: c.kind === 'column' || c.kind === 'bar' ? 'column' : c.kind, lineSeries: lineSeries.length ? lineSeries : undefined };
+        });
+        cmdEvent('chartCombo', arg);
+        return setMsg('Combo chart: that series is now drawn as a line over the columns.');
+      }
+      case 'record': {
+        if (recRef.current) return;
+        recRef.current = [];
+        setRecording(true);
+        cmdEvent('recordStart');
+        return setMsg('Recording… Do the routine once (sort, format, type the date), then click Stop in the Automate tab.');
+      }
+      case 'recordStop': {
+        const steps = recRef.current;
+        recRef.current = null;
+        setRecording(false);
+        if (!steps) return;
+        const scripts = latest.current.scripts ?? [];
+        let n = scripts.length + 1;
+        while (scripts.some((x) => x.name === `Script ${n}`)) n++;
+        const def = { name: `Script ${n}`, steps };
+        commitWb({ ...latest.current, scripts: [...scripts, def] }, true);
+        cmdEvent('scriptSaved', JSON.stringify(steps.map((x) => x.kind)));
+        if (!steps.length) return setMsg(`${def.name} was saved, but no steps were recorded. Record again and do the routine while it's on.`);
+        return setDialog({ kind: 'script', name: def.name });
+      }
+      case 'runScript': {
+        const def = (latest.current.scripts ?? []).find((x) => x.name === arg);
+        if (!def) return;
+        if (cur().protected) return sheetLocked();
+        commitWb(runScript(latest.current, def), true);
+        cmdEvent('runScript', JSON.stringify({ name: def.name, steps: def.steps.map((x) => x.kind) }));
+        return setMsg(`${def.name} ran: ${def.steps.length} step${def.steps.length === 1 ? '' : 's'} replayed on today's data.`);
+      }
+      case 'scriptOpen':
+        return arg && setDialog({ kind: 'script', name: arg });
       case 'autoFn':
         return autoSum(arg);
     }
@@ -1800,6 +1921,31 @@ export default function Grid({ wb, onChange, onEvent, onUndo, onRedo, canUndo, c
     });
   }
 
+  // Dynamic arrays: draw the values a formula spilled into empty cells.
+  const spills = calc.spillAreas();
+  for (const sp of spills)
+    for (let i = 0; i < sp.rows; i++)
+      for (let j = 0; j < sp.cols; j++) {
+        const r = sp.r + i;
+        const c = sp.c + j;
+        const k = key(r, c);
+        if ((!i && !j) || sheet.cells[k] || hidden[r]) continue;
+        const v = calc.value(r, c);
+        const isNum = typeof v === 'number';
+        cellEls.push({
+          r,
+          node: (
+            <div
+              key={`sp-${k}`}
+              className={`cell ${isError(v) ? 'error' : ''}`}
+              style={{ left: colX[c], top: rowY[r], width: colW(sheet, c), textAlign: isError(v) || typeof v === 'boolean' ? 'center' : isNum ? 'right' : 'left', zIndex: 2 }}
+            >
+              <span className="ctext">{cellText(v, undefined)}</span>
+            </div>
+          ),
+        });
+      }
+
   // Comment markers
   const commentEls = Object.keys(sheet.comments ?? {}).map((k) => {
     const [r, c] = k.split(',').map(Number);
@@ -1877,7 +2023,9 @@ export default function Grid({ wb, onChange, onEvent, onUndo, onRedo, canUndo, c
     }
 
   const activeCell = sheet.cells[key(a.r, a.c)];
-  const barText = editing ? editing.text : rawText(activeCell);
+  const activeSpill = calc.spillAt(a.r, a.c);
+  const spillChild = !editing && !hasContent(activeCell) && activeSpill && (activeSpill.r !== a.r || activeSpill.c !== a.c) ? activeSpill : null;
+  const barText = editing ? editing.text : spillChild ? `=${sheet.cells[key(spillChild.r, spillChild.c)]?.f ?? ''}` : rawText(activeCell);
   const activeFmt: NumFmt = activeCell?.fmt ?? 'general';
   const selCols = new Set<number>();
   const selRows = new Set<number>();
@@ -1902,10 +2050,11 @@ export default function Grid({ wb, onChange, onEvent, onUndo, onRedo, canUndo, c
 
   /** Cell drop-down: validation list or table total row function. */
   const dropItems: { label: string; onPick: () => void }[] | null = activeValidation
-    ? activeValidation.list.map((v) => ({
+    ? dvList(activeValidation).map((v) => ({
         label: v,
         onPick: () => {
           applyCells([[a.r, a.c, { ...(activeCell ?? {}), v }]], 'type', norm(a, a));
+          cmdEvent('pick', `${addr(a.r, a.c)}:${v}`);
           setDropOpen(false);
           focusGrid();
         },
@@ -1966,7 +2115,9 @@ export default function Grid({ wb, onChange, onEvent, onUndo, onRedo, canUndo, c
       focusGrid();
     },
     toggleGridlines: () => {
-      setGridlines((g) => !g);
+      const off = !cur().noGrid;
+      commitSheet({ ...cur(), noGrid: off || undefined }, true);
+      cmdEvent('gridlines', off ? 'off' : 'on');
       focusGrid();
     },
     cmd: (n, arg) => {
@@ -2011,8 +2162,11 @@ export default function Grid({ wb, onChange, onEvent, onUndo, onRedo, canUndo, c
             }
           : null,
         chart: selChart,
+        chartSeries: selChart ? chartData(sheet, calc, selChart).series.map((x) => x.name) : [],
         pivot: !!activePivot,
         pivotPane: !!sheetPivot && !paneHidden,
+        recording,
+        scripts: (wb.scripts ?? []).map((x) => x.name),
       }}
       a={ribbonActions}
     />
@@ -2149,18 +2303,110 @@ export default function Grid({ wb, onChange, onEvent, onUndo, onRedo, canUndo, c
       case 'validation':
         return (
           <ValidationDialog
-            initial={activeValidation?.list.join(', ') ?? ''}
+            initial={activeValidation ? (activeValidation.source ? `=${activeValidation.source}` : activeValidation.list.join(', ')) : ''}
             onClose={closeDialog}
-            onApply={(list) => {
+            onApply={(list, source) => {
               const g = selRange(cur().sel);
               const rest = (cur().validations ?? []).filter((v) => !overlaps(v.range, g));
-              commitSheet({ ...cur(), validations: list && list.length ? [...rest, { range: g, list }] : rest }, true);
-              cmdEvent('validation', list ? `${rangeAddr(g)}:${list.join('|')}` : 'clear');
+              if (source) {
+                const problem = formulaProblem(source);
+                if (problem) return alert('Data Validation', `The source isn't a valid formula: ${problem}.`);
+              }
+              const ok = !!source || !!(list && list.length);
+              commitSheet({ ...cur(), validations: ok ? [...rest, { range: g, list: list ?? [], ...(source ? { source } : {}) }] : rest }, true);
+              cmdEvent('validation', source ? `${rangeAddr(g)}:=${source}` : list ? `${rangeAddr(g)}:${list.join('|')}` : 'clear');
               closeDialog();
-              if (list?.length) setMsg('Drop-down added. Click a cell in the range and use its arrow (or Alt + Down).');
+              if (ok) setMsg('Drop-down added. Click a cell in the range and use its arrow (or Alt + Down).');
             }}
           />
         );
+      case 'names': {
+        const g = selRange(cur().sel);
+        return (
+          <NameManagerDialog
+            names={Object.entries(latest.current.names ?? {})}
+            suggestRef={`${sheetRef(cur().name)}!${absRange(g)}`}
+            onClose={closeDialog}
+            onSave={(n, ref, old) => {
+              const problem = nameProblem(n, old);
+              if (problem) return problem;
+              const fp = formulaProblem(ref);
+              if (fp) return `"Refers to" isn't a valid formula: ${fp}.`;
+              const names = { ...(latest.current.names ?? {}) };
+              if (old) delete names[old];
+              names[n] = normalizeFormula(ref);
+              commitWb({ ...latest.current, names }, true);
+              cmdEvent('defineName', `${n}=${names[n]}`);
+              return null;
+            }}
+            onDelete={(n) => {
+              const names = { ...(latest.current.names ?? {}) };
+              delete names[n];
+              commitWb({ ...latest.current, names }, true);
+              cmdEvent('deleteName', n);
+            }}
+          />
+        );
+      }
+      case 'createNames':
+        return (
+          <CreateNamesDialog
+            onClose={closeDialog}
+            onApply={(from) => {
+              const sh = cur();
+              const g = selRange(sh.sel);
+              const names = { ...(latest.current.names ?? {}) };
+              const made: string[] = [];
+              const add = (label: unknown, r: number, c: number) => {
+                const n = String(label ?? '').trim().replace(/\s+/g, '_');
+                if (!n || nameProblem(n, n in names ? n : undefined)) return;
+                names[n] = `${sheetRef(sh.name)}!$${colName(c)}$${r + 1}`;
+                made.push(n);
+              };
+              if (from === 'left') for (let r = g.r1; r <= g.r2; r++) add(calc.value(r, g.c1), r, g.c1 + 1);
+              else for (let c = g.c1; c <= g.c2; c++) add(calc.value(g.r1, c), g.r1 + 1, c);
+              closeDialog();
+              if (!made.length) return setMsg('No names made: select the labels and the values together (e.g. J2:K4), with the labels in the left column.');
+              commitWb({ ...latest.current, names }, true);
+              made.forEach((n) => cmdEvent('defineName', `${n}=${names[n]}`));
+              setMsg(`Created ${made.length} name${made.length > 1 ? 's' : ''}: ${made.join(', ')}. See them in Formulas › Name Manager.`);
+            }}
+          />
+        );
+      case 'cfFormula':
+        return (
+          <CfFormulaDialog
+            range={rangeAddr(selRange(cur().sel))}
+            onClose={closeDialog}
+            onApply={(f, style) => {
+              const problem = formulaProblem(f);
+              if (problem) return alert('New Formatting Rule', `There's a problem with this formula: ${problem}.`);
+              const g = selRange(cur().sel);
+              commitSheet({ ...cur(), cf: [...(cur().cf ?? []), { id: uid(), range: g, kind: 'formula', f: normalizeFormula(f), style }] }, true);
+              cmdEvent('cf', `formula:${rangeAddr(g)}:${f}`);
+              closeDialog();
+            }}
+          />
+        );
+      case 'script': {
+        const def = (latest.current.scripts ?? []).find((x) => x.name === dialog.name);
+        if (!def) return null;
+        return (
+          <ScriptDialog
+            name={def.name}
+            code={scriptCode(def)}
+            onClose={closeDialog}
+            onRun={() => {
+              closeDialog();
+              runCmd('runScript', def.name);
+            }}
+            onDelete={() => {
+              commitWb({ ...latest.current, scripts: (latest.current.scripts ?? []).filter((x) => x.name !== def.name) }, true);
+              closeDialog();
+            }}
+          />
+        );
+      }
       case 'formatCells': {
         const v = calc.value(a.r, a.c);
         return (
@@ -2301,9 +2547,18 @@ export default function Grid({ wb, onChange, onEvent, onUndo, onRedo, canUndo, c
             // Stop the key here: focus moves to the grid mid-keypress, and Enter must not land there.
             if (e.key === 'Enter' || e.key === 'Escape') e.preventDefault();
             if (e.key === 'Enter') {
-              const g = parseRange((nameText ?? '').replace(/\$/g, ''));
+              const typed = (nameText ?? '').trim();
+              const g = parseRange(typed.replace(/\$/g, ''));
+              if (!g && typed && !nameProblem(typed, undefined, true)) {
+                const existing = Object.keys(latest.current.names ?? {}).find((n) => n.toLowerCase() === typed.toLowerCase());
+                if (existing) goToName(existing);
+                else defineFromNameBox(typed);
+                setNameText(null);
+                focusGrid();
+                return;
+              }
               if (!g || g.r2 >= sheet.rows || g.c2 >= sheet.cols) {
-                setMsg(`"${nameText}" isn't a cell on this sheet. Try something like G1 or D2:E5.`);
+                setMsg(`"${nameText}" isn't a cell on this sheet or a valid name. Try something like G1, D2:E5 or TargetEff.`);
                 return;
               }
               setSel({ active: { r: g.r1, c: g.c1 }, focus: { r: g.r2, c: g.c2 } });
@@ -2321,7 +2576,7 @@ export default function Grid({ wb, onChange, onEvent, onUndo, onRedo, canUndo, c
         </span>
         <input
           ref={barRef}
-          className="formula"
+          className={`formula ${spillChild ? 'ghost-f' : ''}`}
           aria-label="Formula bar"
           value={barText}
           onFocus={() => {
@@ -2448,6 +2703,13 @@ export default function Grid({ wb, onChange, onEvent, onUndo, onRedo, canUndo, c
                 {filterBtns}
                 {overlay}
                 {(range.r1 !== range.r2 || range.c1 !== range.c2) && <div className="active-cell" style={rect({ r1: a.r, c1: a.c, r2: a.r, c2: a.c })} />}
+                {activeSpill && !editing && (
+                  <div
+                    className="spill-border"
+                    title="Spill range: one formula in the top-left cell fills these cells"
+                    style={rect({ r1: activeSpill.r, c1: activeSpill.c, r2: activeSpill.r + activeSpill.rows - 1, c2: activeSpill.c + activeSpill.cols - 1 })}
+                  />
+                )}
                 {clip && clip.sheet === sheetIdx && <div className="marquee" style={rect(clip.range)} />}
                 {pointRng && editing && <div className="point-rng" style={rect(pointRng)} />}
                 {fillPreview && <div className="fill-preview" style={fillPreview} />}
@@ -2677,6 +2939,7 @@ export default function Grid({ wb, onChange, onEvent, onUndo, onRedo, canUndo, c
             def={sheetPivot}
             fields={pivotSource.fields}
             numeric={pivotSource.numeric}
+            dates={pivotSource.dates}
             filterItems={sheetPivot.filter ? fieldItems(pivotSource, sheetPivot.filter.field) : []}
             onChange={updatePivot}
             onClose={() => {

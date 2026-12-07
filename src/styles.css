@@ -2399,3 +2399,117 @@ a.card:hover {
   right: 18px;
   z-index: 1;
 }
+
+/* ------------------------------------------------------------ Excel Advanced */
+
+/* Spill range: the blue border Excel draws round a dynamic array */
+.spill-border {
+  position: absolute;
+  border: 1.5px dashed #3d6fb6;
+  pointer-events: none;
+  z-index: 6;
+}
+/* A spilled cell's formula lives in the top-left cell: show it greyed */
+.formula.ghost-f {
+  color: #8a8a8a;
+}
+.pp-val {
+  display: inline-flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  flex: 1;
+}
+.dlg-warn {
+  color: #9c0006;
+  background: #ffc7ce;
+  padding: 4px 8px;
+  border-radius: 3px;
+  font-size: 13px;
+}
+.mono,
+input.mono {
+  font-family: Consolas, 'Cascadia Mono', 'Courier New', monospace;
+}
+input.wide {
+  width: 100%;
+  box-sizing: border-box;
+  margin: 6px 0;
+}
+.nm-bar {
+  margin-bottom: 8px;
+}
+.nm-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+.nm-table th,
+.nm-table td {
+  text-align: left;
+  border-bottom: 1px solid #e2e2e2;
+  padding: 4px 6px;
+}
+.nm-table td.mono {
+  word-break: break-all;
+}
+.nm-acts {
+  white-space: nowrap;
+  text-align: right;
+}
+.script-code {
+  background: #1e1e1e;
+  color: #d4d4d4;
+  font-family: Consolas, 'Cascadia Mono', 'Courier New', monospace;
+  font-size: 12.5px;
+  line-height: 1.5;
+  padding: 12px 14px;
+  border-radius: 4px;
+  overflow: auto;
+  max-height: 320px;
+  white-space: pre;
+}
+.course-head {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin: 28px 0 10px;
+}
+.course-head h2 {
+  margin: 0;
+}
+.course-head p {
+  margin: 0;
+  color: var(--muted, #666);
+}
+
+/* Common home page: one card per course */
+.courses {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 18px;
+  margin: 28px 0;
+}
+.course-card h2 {
+  font-size: 1.5rem;
+}
+.course-card .card-num {
+  font-family: Consolas, monospace;
+}
+.hero-back {
+  display: inline-block;
+  margin-bottom: 14px;
+  color: rgba(255, 255, 255, 0.85);
+  text-decoration: none;
+  font-weight: 600;
+}
+.hero-back:hover {
+  color: #fff;
+  text-decoration: underline;
+}
+@media (max-width: 720px) {
+  .courses {
+    grid-template-columns: 1fr;
+  }
+}

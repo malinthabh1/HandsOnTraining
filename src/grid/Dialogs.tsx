@@ -27,7 +27,11 @@ export type DialogState =
   | { kind: 'top10'; col: number }
   | { kind: 'preview' }
   | { kind: 'pasteSpecial' }
-  | { kind: 'slicer' };
+  | { kind: 'slicer' }
+  | { kind: 'names' }
+  | { kind: 'createNames' }
+  | { kind: 'cfFormula' }
+  | { kind: 'script'; name: string };
 
 /* ------------------------------------------------------------------ modal */
 
@@ -482,7 +486,8 @@ export function ValidationDialog({
 }: {
   initial: string;
   onClose: () => void;
-  onApply: (list: string[] | null) => void;
+  /** A typed list, or a formula source such as =$G$2# (returned without "=") */
+  onApply: (list: string[] | null, source?: string) => void;
 }) {
   const [allow, setAllow] = useState(initial ? 'list' : 'any');
   const [src, setSrc] = useState(initial);
@@ -490,7 +495,8 @@ export function ValidationDialog({
     <Modal
       title="Data Validation"
       onClose={onClose}
-      onSubmit={() =>
+      onSubmit={() => {
+        if (allow === 'list' && src.trim().startsWith('=')) return onApply([], src.trim().slice(1));
         onApply(
           allow === 'list'
             ? src
@@ -498,8 +504,8 @@ export function ValidationDialog({
                 .map((x) => x.trim())
                 .filter(Boolean)
             : null,
-        )
-      }
+        );
+      }}
       footer={
         <button type="button" className="ghost" onClick={() => onApply(null)}>
           Clear All
@@ -519,7 +525,12 @@ export function ValidationDialog({
           </>
         )}
       </div>
-      {allow === 'list' && <p className="dlg-note">Separate the choices with commas. The cell gets a drop-down arrow.</p>}
+      {allow === 'list' && (
+        <p className="dlg-note">
+          Separate the choices with commas, or point at cells with a formula such as <code>=$A$2:$A$6</code> or <code>=$G$2#</code> (a spilled list). The cell
+          gets a drop-down arrow.
+        </p>
+      )}
     </Modal>
   );
 }
@@ -865,5 +876,159 @@ export function FilterMenu({
         </button>
       </div>
     </div>
+  );
+}
+
+/* ----------------------------------------------------------- defined names */
+
+export function NameManagerDialog({
+  names,
+  suggestRef,
+  onClose,
+  onSave,
+  onDelete,
+}: {
+  names: [string, string][];
+  /** Refers to: the selection, e.g. Data!$K$2 */
+  suggestRef: string;
+  onClose: () => void;
+  onSave: (name: string, refersTo: string, old?: string) => string | null;
+  onDelete: (name: string) => void;
+}) {
+  const [edit, setEdit] = useState<{ name: string; ref: string; old?: string } | null>(null);
+  const [problem, setProblem] = useState<string | null>(null);
+  if (edit)
+    return (
+      <Modal
+        title={edit.old ? 'Edit Name' : 'New Name'}
+        onClose={() => setEdit(null)}
+        onSubmit={() => {
+          const p = onSave(edit.name.trim(), edit.ref.trim().replace(/^=/, ''), edit.old);
+          if (p) setProblem(p);
+          else {
+            setProblem(null);
+            setEdit(null);
+          }
+        }}
+      >
+        <div className="dlg-grid">
+          <label htmlFor="nm-name">Name:</label>
+          <input id="nm-name" autoFocus value={edit.name} onChange={(e) => setEdit({ ...edit, name: e.target.value })} />
+          <label htmlFor="nm-ref">Refers to:</label>
+          <input id="nm-ref" className="mono" value={edit.ref} onChange={(e) => setEdit({ ...edit, ref: e.target.value })} />
+        </div>
+        {problem && <p className="dlg-warn">{problem}</p>}
+        <p className="dlg-note">
+          A cell such as <code>=Data!$K$2</code>, a constant such as <code>=480</code>, or your own function such as{' '}
+          <code>=LAMBDA(qty, target, qty/target)</code>.
+        </p>
+      </Modal>
+    );
+  return (
+    <Modal title="Name Manager" onClose={onClose} onSubmit={onClose} okLabel="Close" noCancel wide>
+      <div className="nm-bar">
+        <button type="button" className="btn sm" onClick={() => setEdit({ name: '', ref: `=${suggestRef}` })}>
+          New…
+        </button>
+      </div>
+      {names.length ? (
+        <table className="nm-table">
+          <thead>
+            <tr>
+              <th>Name</th>
+              <th>Refers To</th>
+              <th />
+            </tr>
+          </thead>
+          <tbody>
+            {names.map(([n, ref]) => (
+              <tr key={n}>
+                <td>{n}</td>
+                <td className="mono">={ref}</td>
+                <td className="nm-acts">
+                  <button type="button" className="ghost sm" onClick={() => setEdit({ name: n, ref: `=${ref}`, old: n })}>
+                    Edit…
+                  </button>
+                  <button type="button" className="ghost sm" onClick={() => onDelete(n)}>
+                    Delete
+                  </button>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      ) : (
+        <p className="dlg-text">No names yet. Select a cell, type a name in the Name Box (left of the formula bar) and press Enter, or click New….</p>
+      )}
+    </Modal>
+  );
+}
+
+export function CreateNamesDialog({ onClose, onApply }: { onClose: () => void; onApply: (from: 'left' | 'top') => void }) {
+  const [from, setFrom] = useState<'left' | 'top'>('left');
+  return (
+    <Modal title="Create Names from Selection" onClose={onClose} onSubmit={() => onApply(from)}>
+      <p className="dlg-text">Create names from values in the:</p>
+      <label className="dlg-check">
+        <input type="radio" name="cn" checked={from === 'top'} onChange={() => setFrom('top')} /> Top row
+      </label>
+      <label className="dlg-check">
+        <input type="radio" name="cn" checked={from === 'left'} onChange={() => setFrom('left')} /> Left column
+      </label>
+    </Modal>
+  );
+}
+
+/* ------------------------------------------------- formula conditional rule */
+
+export function CfFormulaDialog({ range, onClose, onApply }: { range: string; onClose: () => void; onApply: (f: string, style: CfStyle) => void }) {
+  const [f, setF] = useState('=');
+  const [style, setStyle] = useState<CfStyle>('red');
+  return (
+    <Modal title="New Formatting Rule" onClose={onClose} onSubmit={() => f.trim().length > 1 && onApply(f.trim().replace(/^=/, ''), style)}>
+      <p className="dlg-text">
+        <b>Use a formula to determine which cells to format</b> ({range})
+      </p>
+      <label className="dlg-text" htmlFor="cff">
+        Format values where this formula is true:
+      </label>
+      <input id="cff" className="mono wide" autoFocus value={f} onChange={(e) => setF(e.target.value)} onKeyDown={(e) => e.stopPropagation()} />
+      <div className="dlg-row">
+        <span>Format:</span>
+        <select aria-label="Format" value={style} onChange={(e) => setStyle(e.target.value as CfStyle)}>
+          {(Object.keys(CF_STYLES) as CfStyle[]).map((k) => (
+            <option key={k} value={k}>
+              {CF_STYLES[k].label}
+            </option>
+          ))}
+        </select>
+      </div>
+      <p className="dlg-note">
+        Write it for the first row of the selection. A <code>$</code> before the column (e.g. <code>=$D5&lt;0.95</code>) makes every cell in a row look at the
+        same column.
+      </p>
+    </Modal>
+  );
+}
+
+/* ------------------------------------------------------------ Office Scripts */
+
+export function ScriptDialog({ name, code, onClose, onRun, onDelete }: { name: string; code: string; onClose: () => void; onRun: () => void; onDelete: () => void }) {
+  return (
+    <Modal
+      title={`Code Editor: ${name}`}
+      onClose={onClose}
+      onSubmit={onRun}
+      okLabel="▶ Run"
+      wide
+      footer={
+        <button type="button" className="ghost" onClick={onDelete}>
+          Delete script
+        </button>
+      }
+    >
+      <pre className="script-code">{code}</pre>
+      <p className="dlg-note">The recorder wrote this TypeScript for you. You don't need to write code, but you can read it: each line is one step you did.</p>
+    </Modal>
   );
 }

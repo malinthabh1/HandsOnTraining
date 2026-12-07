@@ -4,10 +4,10 @@
  * and return new ones, so the grid can undo them like any other edit.
  */
 import { key } from './addr';
-import { cellText } from './format';
+import { cellText, serialToDate } from './format';
 import { SheetCalc, shiftFormula } from './formula';
 import { hasContent } from './sheet';
-import { isError, type Agg, type Cell, type PivotDef, type Rng, type Sheet, type Value } from './types';
+import { isError, type Agg, type Cell, type PivotDef, type Rng, type Sheet, type ShowAs, type Value } from './types';
 
 type Change = [number, number, Cell | null];
 
@@ -253,6 +253,8 @@ export interface PivotSource {
   cols: number[];
   records: { vals: Value[]; text: string[] }[];
   numeric: boolean[];
+  /** Fields holding dates (they can be grouped by week or month) */
+  dates: boolean[];
 }
 
 export function readSource(src: Sheet, g: Rng): PivotSource {
@@ -275,7 +277,8 @@ export function readSource(src: Sheet, g: Rng): PivotSource {
     const vs = records.map((x) => x.vals[i]).filter((v) => v !== null && v !== '');
     return vs.length > 0 && vs.every((v) => typeof v === 'number') && !records.some((_x, j) => j < 3 && src.cells[key(g.r1 + 1 + j, cols[i])]?.fmt === 'date');
   });
-  return { fields, cols, records, numeric };
+  const dates = cols.map((c, i) => !numeric[i] && records.length > 0 && typeof records[0].vals[i] === 'number' && src.cells[key(g.r1 + 1, c)]?.fmt === 'date');
+  return { fields, cols, records, numeric, dates };
 }
 
 function aggregate(vals: Value[], agg: Agg): number {
@@ -294,7 +297,53 @@ function aggregate(vals: Value[], agg: Agg): number {
   }
 }
 
-export const valueLabel = (v: { field: string; agg: Agg }) => `${AGG_LABEL[v.agg]} of ${v.field}`;
+export const SHOW_AS_LABEL: Record<ShowAs, string> = {
+  none: 'No Calculation',
+  pctTotal: '% of Grand Total',
+  running: 'Running Total In',
+  rank: 'Rank Largest to Smallest',
+};
+
+const SHOW_AS_SHORT: Record<ShowAs, string> = { none: '', pctTotal: '% of total', running: 'Running total', rank: 'Rank' };
+
+export const valueLabel = (v: { field: string; agg: Agg; showAs?: ShowAs }) =>
+  v.showAs && v.showAs !== 'none' ? `${SHOW_AS_SHORT[v.showAs]} (${v.field})` : `${AGG_LABEL[v.agg]} of ${v.field}`;
+
+const MON3 = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const dm = (n: number) => {
+  const d = serialToDate(n);
+  return `${String(d.getUTCDate()).padStart(2, '0')}-${MON3[d.getUTCMonth()]}`;
+};
+
+/** Group a date field into weeks (7 days from the first date, as Excel's "Days: 7") or months. */
+export function groupSource(src: PivotSource, group: PivotDef['group']): PivotSource {
+  if (!group) return src;
+  const fi = src.fields.indexOf(group.field);
+  if (fi < 0) return src;
+  const dates = src.records.map((r) => r.vals[fi]).filter((v): v is number => typeof v === 'number');
+  if (!dates.length) return src;
+  const start = Math.floor(Math.min(...dates));
+  const records = src.records.map((rec) => {
+    const v = rec.vals[fi];
+    if (typeof v !== 'number') return rec;
+    let raw: number;
+    let text: string;
+    if (group.by === 'week') {
+      raw = start + Math.floor((Math.floor(v) - start) / 7) * 7;
+      text = `${dm(raw)} – ${dm(raw + 6)}`;
+    } else {
+      const d = serialToDate(v);
+      raw = d.getUTCFullYear() * 12 + d.getUTCMonth();
+      text = `${MON3[d.getUTCMonth()]} ${d.getUTCFullYear()}`;
+    }
+    const vals = rec.vals.slice();
+    const texts = rec.text.slice();
+    vals[fi] = raw;
+    texts[fi] = text;
+    return { vals, text: texts };
+  });
+  return { ...src, records };
+}
 
 /** Distinct values of a field (text + first raw value for sorting). */
 function distinct(src: PivotSource, fi: number, recs = src.records): { text: string; raw: Value }[] {
@@ -309,7 +358,8 @@ export function fieldItems(src: PivotSource, field: string): string[] {
 }
 
 /** Lay out a PivotTable in compact form, the way Excel draws it. */
-export function computePivot(src: PivotSource, def: PivotDef): { changes: Change[]; out: Rng } {
+export function computePivot(src0: PivotSource, def: PivotDef): { changes: Change[]; out: Rng } {
+  const src = groupSource(src0, def.group);
   const H = (v: string): Cell => ({ v, s: { bold: true, fill: 'header' } });
   const T = (v: string | number, fmt?: Cell['fmt'], dec?: number): Cell => ({ v, s: { bold: true, fill: 'total' }, ...(fmt ? { fmt } : {}), ...(dec !== undefined ? { dec } : {}) });
   const grid = new Map<string, Cell>();
@@ -363,9 +413,28 @@ export function computePivot(src: PivotSource, def: PivotDef): { changes: Change
         if (outer) walk(level + 1, sub);
       }
     };
+    const first = r;
     if (rows.length) walk(0, recs);
     put(r, at.c, T('Grand Total'));
     values.forEach((v, j) => put(r, at.c + 1 + j, cellOf(pick(recs, v.field), v, true)));
+    // Show Values As: turn each value column into a share, a running total or a rank.
+    values.forEach((v, j) => {
+      if (!v.showAs || v.showAs === 'none') return;
+      const c = at.c + 1 + j;
+      const grand = grid.get(key(r, c))?.v as number;
+      const leaf = [];
+      for (let rr = first; rr < r; rr++) if (!grid.get(key(rr, at.c))?.s?.bold || rows.length === 1) leaf.push(rr);
+      const nums = leaf.map((rr) => Number(grid.get(key(rr, c))?.v ?? 0));
+      let run = 0;
+      leaf.forEach((rr, i) => {
+        const n = nums[i];
+        if (v.showAs === 'pctTotal') put(rr, c, { v: grand ? n / grand : 0, fmt: 'percent', dec: 1 });
+        else if (v.showAs === 'running') put(rr, c, { v: (run += n), fmt: 'number', dec: 0 });
+        else put(rr, c, { v: 1 + nums.filter((x) => x > n).length });
+      });
+      for (let rr = first; rr < r; rr++) if (!leaf.includes(rr)) put(rr, c, { v: '', s: { bold: true } });
+      put(r, c, v.showAs === 'pctTotal' ? { ...T(1, 'percent', 1) } : T(''));
+    });
   } else {
     const v = values[0] ?? null;
     const cf = fIdx(cols[0]);

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useReducer, useRef, useState } from 'react';
-import { COURSE } from '../course';
+import { courseOf, nextModule, numLabel } from '../course';
 import { makeCtx, type CourseModule, type Task } from '../course/types';
 import type { Workbook } from '../engine/types';
 import Grid from '../grid/Grid';
@@ -48,7 +48,7 @@ export default function ModulePage({ mod: modEn, progress, update }: Props) {
   const task = mod.tasks.find((t) => t.id === taskId)!;
   const doneCount = mod.tasks.filter(isDone).length;
   const allDone = doneCount === mod.tasks.length;
-  const nextEn = COURSE.find((m) => m.num === mod.num + 1);
+  const nextEn = nextModule(mod);
   const next = nextEn && localize(nextEn, lang);
 
   // Save the practice workbook so a refresh doesn't lose work.
@@ -157,11 +157,11 @@ export default function ModulePage({ mod: modEn, progress, update }: Props) {
   return (
     <div className="mod">
       <header className="topbar">
-        <a className="back" href="#/">
+        <a className="back" href={`#/${courseOf(mod)}`}>
           {t('← All modules')}
         </a>
         <div className="mod-title">
-          <span className="mod-num">{t('Module {n}', { n: mod.num })}</span> {mod.title}
+          <span className="mod-num">{t(numLabel(mod), { n: mod.num })}</span> {mod.title}
         </div>
         <div className="pill" aria-label={t('{done} of {total} tasks done', { done: doneCount, total: mod.tasks.length })}>
           <span className="pill-bar" style={{ width: `${(doneCount / mod.tasks.length) * 100}%` }} />
@@ -253,7 +253,7 @@ export default function ModulePage({ mod: modEn, progress, update }: Props) {
             canUndo={undoStack.current.length > 0}
             canRedo={redoStack.current.length > 0}
             ribbonHost={ribbonHost}
-            title={t('Module {n} practice – {sheet}', { n: mod.num, sheet: wb.sheets[wb.active]?.name ?? '' })}
+            title={t(mod.course === 'advanced' ? 'Advanced {n} practice – {sheet}' : 'Module {n} practice – {sheet}', { n: mod.num, sheet: wb.sheets[wb.active]?.name ?? '' })}
           />
         </main>
 
@@ -269,7 +269,7 @@ export default function ModulePage({ mod: modEn, progress, update }: Props) {
                   {t('Next: {title} →', { title: next.title })}
                 </a>
               ) : (
-                <a className="btn" href="#/">
+                <a className="btn" href={`#/${courseOf(mod)}`}>
                   {t('Back to modules')}
                 </a>
               )}

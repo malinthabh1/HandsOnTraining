@@ -61,4 +61,22 @@ export const UI_SI: Record<string, string> = {
   'Hint ({n}/{total})': 'ඉඟිය ({n}/{total})',
   'Module {n} practice – {sheet}': 'පාඩම {n} පුහුණුව – {sheet}',
   'Module {n}: {title} · Excel Practice Lab': 'පාඩම {n}: {title} · Excel පුහුණු විද්‍යාගාරය',
+  // Two courses
+  'Excel Practice Lab': 'Excel පුහුණු විද්‍යාගාරය',
+  'Excel Basics': 'Excel මූලික',
+  'Excel Advanced': 'Excel උසස්',
+  'Seven modules: from moving around the grid to a finished report.': 'පාඩම් හතක්: grid එක වටා යාමේ සිට සම්පූර්ණ වාර්තාවක් දක්වා.',
+  'Six modules: structured data, dynamic arrays, PivotTables, dashboards and automation.': 'පාඩම් හයක්: ව්‍යුහගත data, dynamic arrays, PivotTables, dashboards සහ ස්වයංක්‍රීයකරණය.',
+  'Hands-on practice for the Excel Basics and Excel Advanced digital trainings. Work in a spreadsheet grid right in your browser. Every task checks itself and explains what went wrong.':
+    'Excel Basics සහ Excel Advanced ඩිජිටල් පුහුණු සඳහා අතින්ම කරන පුහුණුව. ඔබේ browser එකේම ඇති spreadsheet එකක වැඩ කරන්න. සෑම task එකක්ම තමන්ම පරීක්ෂා කර, වැරදුණේ කොතැනද කියා පැහැදිලි කරයි.',
+  'Practice companion to the Excel Basics and Excel Advanced digital trainings. Not affiliated with Microsoft; Excel is a trademark of Microsoft Corporation.':
+    'Excel Basics සහ Excel Advanced ඩිජිටල් පුහුණුවලට සහාය වන පුහුණු මෙවලමකි. Microsoft සමඟ සම්බන්ධයක් නැත; Excel යනු Microsoft Corporation හි වෙළඳ ලකුණකි.',
+  'Advanced {n}': 'උසස් {n}',
+  'Advanced {n} practice – {sheet}': 'උසස් {n} පුහුණුව – {sheet}',
+  'Advanced {n}: {title} · Excel Practice Lab': 'උසස් {n}: {title} · Excel පුහුණු විද්‍යාගාරය',
+  '← All courses': '← සියලු පාඨමාලා',
+  Courses: 'පාඨමාලා',
+  '{n} modules': 'පාඩම් {n}',
+  '{total} tasks · Open course →': 'Tasks {total} · පාඨමාලාව විවෘත කරන්න →',
+  '{done}/{total} · Open course →': '{done}/{total} · පාඨමාලාව විවෘත කරන්න →',
 };

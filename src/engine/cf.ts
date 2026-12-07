@@ -1,7 +1,7 @@
 /** Conditional formatting: work out the look each rule gives each cell. */
 import { cellsIn, key, rangeAddr } from './addr';
 import { cellText } from './format';
-import type { SheetCalc } from './formula';
+import { shiftFormula, type SheetCalc } from './formula';
 import type { CfRule, CfStyle, Sheet } from './types';
 
 export interface CfLook {
@@ -86,6 +86,17 @@ export function cfLooks(s: Sheet, calc: SheetCalc): Map<string, CfLook> {
         });
         break;
       }
+      case 'formula': {
+        // The rule is written for the top-left cell; each cell checks it with its references moved along.
+        const f = rule.f ?? '';
+        test = (_v, i) => {
+          if (!f) return false;
+          const p = pts[i];
+          const v = calc.evalAt(shiftFormula(f, p.r - rule.range.r1, p.c - rule.range.c1), p.r, p.c);
+          return v === true || (typeof v === 'number' && v !== 0);
+        };
+        break;
+      }
       case 'colorScale': {
         const max = Math.max(...nums);
         const min = Math.min(...nums);
@@ -116,5 +127,6 @@ export function describeRule(r: CfRule): string {
     case 'aboveAvg': return `Above average (${where})`;
     case 'dataBar': return `Data bar (${where})`;
     case 'colorScale': return `Colour scale (${where})`;
+    case 'formula': return `Formula: =${r.f ?? ''} (${where})`;
   }
 }

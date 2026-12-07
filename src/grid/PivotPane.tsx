@@ -1,7 +1,7 @@
 /** The PivotTable Fields pane: tick fields or drag them between Filters, Columns, Rows and Values. */
 import { useState } from 'react';
-import { AGG_LABEL, valueLabel } from '../engine/data';
-import type { Agg, PivotDef } from '../engine/types';
+import { AGG_LABEL, SHOW_AS_LABEL, valueLabel } from '../engine/data';
+import type { Agg, PivotDef, ShowAs } from '../engine/types';
 
 type Area = 'filter' | 'cols' | 'rows' | 'values';
 
@@ -11,6 +11,7 @@ export default function PivotPane({
   def,
   fields,
   numeric,
+  dates,
   filterItems,
   onChange,
   onClose,
@@ -18,6 +19,7 @@ export default function PivotPane({
   def: PivotDef;
   fields: string[];
   numeric: boolean[];
+  dates: boolean[];
   filterItems: string[];
   onChange: (d: PivotDef) => void;
   onClose: () => void;
@@ -26,12 +28,17 @@ export default function PivotPane({
   const [over, setOver] = useState<Area | null>(null);
 
   const isNum = (f: string) => numeric[fields.indexOf(f)];
+  const isDate = (f: string) => dates[fields.indexOf(f)];
   const used = (f: string) => def.rows.includes(f) || def.cols.includes(f) || def.values.some((v) => v.field === f) || def.filter?.field === f;
 
   function remove(d: PivotDef, field: string, from: Area | null): PivotDef {
     if (from === 'rows') return { ...d, rows: d.rows.filter((x) => x !== field) };
     if (from === 'cols') return { ...d, cols: d.cols.filter((x) => x !== field) };
-    if (from === 'values') return { ...d, values: d.values.filter((x) => x.field !== field) };
+    if (from === 'values') {
+      // Remove one copy (the last) of the field from Values.
+      const i = d.values.map((x) => x.field).lastIndexOf(field);
+      return i < 0 ? d : { ...d, values: d.values.filter((_, j) => j !== i) };
+    }
     if (from === 'filter') return { ...d, filter: undefined };
     return d;
   }
@@ -45,14 +52,16 @@ export default function PivotPane({
     if (to === 'rows') return { ...d, rows: [...d.rows, field] };
     if (to === 'cols') return { ...d, cols: [field] };
     if (to === 'filter') return { ...d, filter: { field, value: null } };
-    if (d.values.some((v) => v.field === field)) return d;
+    // Values can hold the same field more than once (e.g. Qty as a sum and as % of total).
     return { ...d, values: [...d.values, { field, agg: isNum(field) ? 'sum' : 'count' }] };
   }
 
   function toggle(field: string, on: boolean) {
     if (!on) {
       let d = def;
-      (['rows', 'cols', 'values', 'filter'] as Area[]).forEach((a) => (d = remove(d, field, a)));
+      (['rows', 'cols', 'filter'] as Area[]).forEach((a) => (d = remove(d, field, a)));
+      d = { ...d, values: d.values.filter((x) => x.field !== field) };
+      if (d.group?.field === field) d = { ...d, group: undefined };
       onChange(d);
     } else onChange(add(def, field, isNum(field) ? 'values' : 'rows'));
   }
@@ -115,11 +124,11 @@ export default function PivotPane({
             }}
           >
             <div className="pp-area-name">{AREA_NAME[a]}</div>
-            {chips(a).map((f) => {
-              const v = a === 'values' ? def.values.find((x) => x.field === f)! : null;
+            {chips(a).map((f, vi) => {
+              const v = a === 'values' ? def.values[vi] : null;
               return (
                 <div
-                  key={f}
+                  key={`${f}-${vi}`}
                   className="pp-chip"
                   draggable
                   onDragStart={(e) => {
@@ -133,20 +142,51 @@ export default function PivotPane({
                   }}
                 >
                   {v ? (
-                    <select
-                      aria-label={`Summarize ${f} by`}
-                      title="Value Field Settings: how to summarize"
-                      value={v.agg}
-                      onChange={(e) =>
-                        onChange({ ...def, values: def.values.map((x) => (x.field === f ? { ...x, agg: e.target.value as Agg } : x)) })
-                      }
-                    >
-                      {(Object.keys(AGG_LABEL) as Agg[]).map((g) => (
-                        <option key={g} value={g}>
-                          {valueLabel({ field: f, agg: g })}
-                        </option>
-                      ))}
-                    </select>
+                    <span className="pp-val">
+                      <select
+                        aria-label={`Summarize ${f} by`}
+                        title="Value Field Settings: how to summarize"
+                        value={v.agg}
+                        onChange={(e) => onChange({ ...def, values: def.values.map((x, j) => (j === vi ? { ...x, agg: e.target.value as Agg } : x)) })}
+                      >
+                        {(Object.keys(AGG_LABEL) as Agg[]).map((g) => (
+                          <option key={g} value={g}>
+                            {valueLabel({ field: f, agg: g })}
+                          </option>
+                        ))}
+                      </select>
+                      <select
+                        aria-label={`Show ${f} values as`}
+                        title="Show Values As"
+                        value={v.showAs ?? 'none'}
+                        onChange={(e) =>
+                          onChange({
+                            ...def,
+                            values: def.values.map((x, j) => (j === vi ? { ...x, showAs: e.target.value === 'none' ? undefined : (e.target.value as ShowAs) } : x)),
+                          })
+                        }
+                      >
+                        {(Object.keys(SHOW_AS_LABEL) as ShowAs[]).map((k) => (
+                          <option key={k} value={k}>
+                            Show as: {SHOW_AS_LABEL[k]}
+                          </option>
+                        ))}
+                      </select>
+                    </span>
+                  ) : (a === 'rows' || a === 'cols') && isDate(f) ? (
+                    <span className="pp-val">
+                      <span>{f}</span>
+                      <select
+                        aria-label={`Group ${f} by`}
+                        title="Group: right-click a date › Group in Excel"
+                        value={def.group?.field === f ? def.group.by : 'none'}
+                        onChange={(e) => onChange({ ...def, group: e.target.value === 'none' ? undefined : { field: f, by: e.target.value as 'week' | 'month' } })}
+                      >
+                        <option value="none">Group: Days</option>
+                        <option value="week">Group: Days, 7 (weeks)</option>
+                        <option value="month">Group: Months</option>
+                      </select>
+                    </span>
                   ) : (
                     <span>{f}</span>
                   )}
@@ -189,7 +229,7 @@ export default function PivotPane({
           </div>
         ))}
       </div>
-      <p className="pp-tip">Tip: tick a text field to add it to Rows, a number field to add it to Values.</p>
+      <p className="pp-tip">Tip: tick a text field to add it to Rows, a number field to add it to Values. Drag a field into Values again to show it a second way (e.g. % of total).</p>
     </aside>
   );
 }

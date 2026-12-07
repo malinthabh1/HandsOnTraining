@@ -88,4 +88,20 @@ export const MSG_SI: Record<string, string> = {
   // Other
   "{0} is here in Excel too. It isn't part of this course's practice ({1}).": '{0} Excel හිත් ඇත. නමුත් එය මේ පාඨමාලාවේ පුහුණුවට අයත් නොවේ ({1}).',
   '"{0}" isn\'t a cell on this sheet. Try something like G1 or D2:E5.': '"{0}" මේ sheet එකේ cell එකක් නොවේ. G1 හෝ D2:E5 වැනි දෙයක් උත්සාහ කරන්න.',
+  // Advanced: names, combo charts, scripts
+  'A name starts with a letter or underscore and has no spaces, e.g. TargetEff.': 'නමක් අකුරකින් හෝ underscore එකකින් ආරම්භ වන අතර හිස්තැන් නැත, උදා: TargetEff.',
+  'Combo chart: that series is now drawn as a line over the columns.': 'Combo chart: එම series එක දැන් columns මතින් රේඛාවක් ලෙස අඳිනු ලැබේ.',
+  'No names made: select the labels and the values together (e.g. J2:K4), with the labels in the left column.':
+    'නම් කිසිවක් සෑදුණේ නැත: labels සහ values එකට select කරන්න (උදා: J2:K4), labels වම් column එකේ තිබිය යුතුයි.',
+  'Recording… Do the routine once (sort, format, type the date), then click Stop in the Automate tab.':
+    'Record වෙමින්… Routine එක එක් වරක් කරන්න (sort, format, දිනය type කිරීම), ඉන්පසු Automate tab එකේ Stop click කරන්න.',
+  "\"{0}\" isn't a cell on this sheet or a valid name. Try something like G1, D2:E5 or TargetEff.": '"{0}" මේ sheet එකේ cell එකක් හෝ වලංගු නමක් නොවේ. G1, D2:E5 හෝ TargetEff වැනි දෙයක් උත්සාහ කරන්න.',
+  "{0} ran: {1} step replayed on today's data.": '{0} run විය: අද data මත පියවර {1} ක් නැවත ධාවනය කළා.',
+  "{0} ran: {1} steps replayed on today's data.": '{0} run විය: අද data මත පියවර {1} ක් නැවත ධාවනය කළා.',
+  "{0} was saved, but no steps were recorded. Record again and do the routine while it's on.":
+    '{0} save විය, නමුත් පියවර කිසිවක් record වුණේ නැත. නැවත record කර, එය ක්‍රියාත්මකව ඇති විට routine එක කරන්න.',
+  "{0} is not a range (it is ={1}), so there's nothing to go to.": '{0} range එකක් නොවේ (එය ={1}), එබැවින් යාමට තැනක් නැත.',
+  'Created {0} name: {1}. See them in Formulas › Name Manager.': 'නම {0} ක් සෑදුවා: {1}. ඒවා Formulas › Name Manager හි බලන්න.',
+  'Created {0} names: {1}. See them in Formulas › Name Manager.': 'නම් {0} ක් සෑදුවා: {1}. ඒවා Formulas › Name Manager හි බලන්න.',
+  'Name "{0}" now refers to {1}. Use it in formulas, e.g. ={2}*2.': '"{0}" නම දැන් {1} වෙත යොමු වේ. එය formulas වල භාවිත කරන්න, උදා: ={2}*2.',
 };

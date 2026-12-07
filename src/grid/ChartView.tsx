@@ -130,7 +130,10 @@ export function ChartSvg({ c, data }: { c: ChartDef; data: ChartData }) {
   const n = cats.length;
   const band = (horiz ? ph : pw) / n;
   const groupW = band * 0.7;
-  const barW = groupW / series.length;
+  // Combo chart: some series are drawn as lines over the columns.
+  const asLine = new Set(horiz ? [] : (c.lineSeries ?? []).filter((i) => i < series.length));
+  const barIdx = series.map((_, i) => i).filter((i) => !asLine.has(i));
+  const barW = groupW / Math.max(1, barIdx.length);
   const scale = (v: number) => (v / max) * (horiz ? pw : ph);
 
   return (
@@ -186,8 +189,8 @@ export function ChartSvg({ c, data }: { c: ChartDef; data: ChartData }) {
               );
             })
           : series.map((s, si) =>
-              s.vals.map((v, i) => {
-                const off = band * i + (band - groupW) / 2 + barW * si;
+              asLine.has(si) ? null : s.vals.map((v, i) => {
+                const off = band * i + (band - groupW) / 2 + barW * barIdx.indexOf(si);
                 const len = scale(Math.max(0, v));
                 return horiz ? (
                   <g key={`${si}-${i}`}>
@@ -210,6 +213,26 @@ export function ChartSvg({ c, data }: { c: ChartDef; data: ChartData }) {
                 );
               }),
             )}
+        {c.kind !== 'line' &&
+          [...asLine].map((si) => {
+            const s = series[si];
+            const pts = s.vals.map((v, i) => [band * i + band / 2, ph - scale(v)] as const);
+            return (
+              <g key={`ln-${si}`}>
+                <polyline points={pts.map((p) => p.join(',')).join(' ')} fill="none" stroke={COLORS[si % COLORS.length]} strokeWidth={2.5} />
+                {pts.map(([x, y], i) => (
+                  <g key={i}>
+                    <circle cx={x} cy={y} r={3.5} fill={COLORS[si % COLORS.length]} />
+                    {c.dataLabels && (
+                      <text x={x} y={y - 8} textAnchor="middle" fontSize={10} fill="#333">
+                        {short(s.vals[i])}
+                      </text>
+                    )}
+                  </g>
+                ))}
+              </g>
+            );
+          })}
         <line x1={0} x2={horiz ? 0 : pw} y1={horiz ? 0 : ph} y2={ph} stroke="#999" />
       </g>
       {legend}

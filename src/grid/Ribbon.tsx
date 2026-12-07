@@ -7,6 +7,11 @@ import { useEffect, useRef, useState } from 'react';
 import type React from 'react';
 import {
   AlignBottomRegular,
+  CodeRegular,
+  FlowRegular,
+  RecordRegular,
+  RecordStopRegular,
+  TagRegular,
   AlignCenterVerticalRegular,
   AlignTopRegular,
   ArrowClockwiseRegular,
@@ -107,8 +112,13 @@ export interface RibbonState {
   hasComment: boolean;
   table: { name: string; totalRow: boolean; banded: boolean; filter: boolean } | null;
   chart: ChartDef | null;
+  /** Series names of the selected chart (for Change Series Chart Type) */
+  chartSeries: string[];
   pivot: boolean;
   pivotPane: boolean;
+  /** Automate › Record Actions is on */
+  recording: boolean;
+  scripts: string[];
 }
 
 export interface RibbonActions {
@@ -143,7 +153,7 @@ const FONT_COLORS = ['#C00000', '#FF0000', '#0070C0', '#00B050', '#7030A0', '#00
 
 const NOT_COVERED = 'a later version of this practice';
 
-const TABS = ['File', 'Home', 'Insert', 'Page Layout', 'Formulas', 'Data', 'Review', 'View'] as const;
+const TABS = ['File', 'Home', 'Insert', 'Page Layout', 'Formulas', 'Data', 'Review', 'View', 'Automate'] as const;
 type Tab = (typeof TABS)[number] | 'Table Design' | 'PivotTable Analyze' | 'Chart Design';
 
 /* ------------------------------------------------------------ building blocks */
@@ -462,6 +472,8 @@ export default function Ribbon({ title, s, a }: { title: string; s: RibbonState;
     { label: 'Data Bars', heading: true },
     { label: 'Data Bars (green)', icon: <DataBarHorizontalRegular />, onClick: () => c('cf', 'dataBar') },
     { label: 'Color Scales (green–yellow–red)', icon: <PaintBucketRegular />, onClick: () => c('cf', 'colorScale') },
+    { label: 'New Rule', heading: true },
+    { label: 'New Rule… (use a formula)', onClick: () => c('cfFormula') },
     { label: 'Clear Rules', heading: true },
     { label: 'Clear Rules from Selected Cells', onClick: () => c('cfClear', 'sel') },
     { label: 'Clear Rules from Entire Sheet', onClick: () => c('cfClear', 'sheet') },
@@ -752,6 +764,7 @@ export default function Ribbon({ title, s, a }: { title: string; s: RibbonState;
       break;
     case 'Formulas':
       body = (
+        <>
         <Group name="Function Library">
           {B('Insert Function', <MathFormulaRegular />, 'Insert Function\nStart a formula in the active cell.', () => c('insertFn', ''))}
           <MenuBtn
@@ -774,6 +787,40 @@ export default function Ribbon({ title, s, a }: { title: string; s: RibbonState;
           {fnMenu('Math & Trig', <MathFormulaRegular />)}
           {fnMenu('More Functions', <ChevronDownRegular />)}
         </Group>
+        <Group name="Defined Names">
+          {B('Name Manager', <TagRegular />, 'Name Manager\nCreate, edit and delete names for cells, constants and LAMBDA functions.', () => c('nameManager'))}
+          <Col>
+            <Btn showLabel icon={<TagRegular />} label="Define Name" tip={'Define Name\nGive the selected cells a name (or type one in the Name Box).'} onClick={() => c('nameManager')} />
+            <Btn showLabel icon={<TableRegular />} label="Create from Selection" tip={'Create from Selection\nMake names from the labels next to your values.'} onClick={() => c('createNames')} />
+          </Col>
+        </Group>
+        </>
+      );
+      break;
+    case 'Automate':
+      body = (
+        <>
+          <Group name="Office Scripts">
+            {s.recording
+              ? B('Stop', <RecordStopRegular />, 'Stop recording\nSave the steps as a script.', () => c('recordStop'), true)
+              : B('Record Actions', <RecordRegular />, 'Record Actions\nExcel writes down what you do, so you can replay it with one click.', () => c('record'))}
+            <MenuBtn
+              big={!compact}
+              icon={<CodeRegular />}
+              label="All Scripts"
+              tip="All Scripts\nOpen a script in the Code Editor, or run it."
+              items={
+                s.scripts.length
+                  ? s.scripts.flatMap((n) => [
+                      { label: `▶ Run ${n}`, onClick: () => c('runScript', n) },
+                      { label: `${n}: open in Code Editor`, onClick: () => c('scriptOpen', n) },
+                    ])
+                  : [{ label: 'No scripts yet: click Record Actions', disabled: true, onClick: () => {} }]
+              }
+            />
+          </Group>
+          <Group name="Flows">{L('Automate Work', <FlowRegular />, 'Power Automate, outside this practice', !compact)}</Group>
+        </>
       );
       break;
     case 'Data':
@@ -923,6 +970,13 @@ export default function Ribbon({ title, s, a }: { title: string; s: RibbonState;
                 checked: s.chart!.kind === k,
                 onClick: () => c('chartType', k),
               }))}
+            />
+            <MenuBtn
+              big={!compact}
+              icon={<DataLineRegular />}
+              label="Series Chart Type"
+              tip={'Change Series Chart Type\nDraw one series (e.g. Target) as a line over the columns: a combo chart.'}
+              items={s.chartSeries.map((n, i) => ({ label: `Show “${n}” as a line`, checked: (s.chart!.lineSeries ?? []).includes(i), onClick: () => c('chartSeriesLine', String(i)) }))}
             />
             {B('Delete Chart', <EraserRegular />, 'Delete the chart (Delete)', () => c('chartDelete'))}
           </Group>
