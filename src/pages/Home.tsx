@@ -70,17 +70,17 @@ export default function Home({ progress, setLearner, replace, course }: Props) {
           <h1>{t('Excel Practice Lab')}</h1>
           <p className="lede">
             {t(
-              'Hands-on practice for the Excel Basics and Excel Advanced digital trainings. Work in a spreadsheet grid right in your browser. Every task checks itself and explains what went wrong.',
+              'Hands-on practice for the Excel Basics, Excel Advanced and Word Basics digital trainings. Work in a spreadsheet or a document right in your browser. Every task checks itself and explains what went wrong.',
             )}
           </p>
           <ol className="how">
             <li>
               <strong>{t('Learn')}</strong>
-              <span>{t('Short notes from the course, beside the grid')}</span>
+              <span>{t('Short notes from the course, beside the practice')}</span>
             </li>
             <li>
               <strong>{t('Practise')}</strong>
-              <span>{t('Real keyboard shortcuts, fill handle and formulas')}</span>
+              <span>{t('Real keyboard shortcuts, ribbons and dialogs')}</span>
             </li>
             <li>
               <strong>{t('Check')}</strong>
@@ -195,7 +195,7 @@ export default function Home({ progress, setLearner, replace, course }: Props) {
 
       <footer className="foot">
         {t(
-          'Practice companion to the Excel Basics and Excel Advanced digital trainings. Not affiliated with Microsoft; Excel is a trademark of Microsoft Corporation.',
+          'Practice companion to the Excel Basics, Excel Advanced and Word Basics digital trainings. Not affiliated with Microsoft; Excel and Word are trademarks of Microsoft Corporation.',
         )}
       </footer>
     </div>

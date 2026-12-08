@@ -1,3 +1,5 @@
+import { WORD_EDITOR_MSGS } from './si/word-msgs';
+
 /**
  * Sinhala for messages shared by all modules: quiz feedback and the grid's tips in the status bar.
  * Keys are the English sentence, or a template where {0}, {1}… stand for the changing parts.
@@ -104,4 +106,5 @@ export const MSG_SI: Record<string, string> = {
   'Created {0} name: {1}. See them in Formulas › Name Manager.': 'නම {0} ක් සෑදුවා: {1}. ඒවා Formulas › Name Manager හි බලන්න.',
   'Created {0} names: {1}. See them in Formulas › Name Manager.': 'නම් {0} ක් සෑදුවා: {1}. ඒවා Formulas › Name Manager හි බලන්න.',
   'Name "{0}" now refers to {1}. Use it in formulas, e.g. ={2}*2.': '"{0}" නම දැන් {1} වෙත යොමු වේ. එය formulas වල භාවිත කරන්න, උදා: ={2}*2.',
+  ...WORD_EDITOR_MSGS,
 };

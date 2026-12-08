@@ -5,10 +5,11 @@ import { parseInput } from '../engine/format';
 import { replaceSheet, withCells } from '../engine/sheet';
 import type { Sheet, Workbook } from '../engine/types';
 import type { GridEvent } from '../grid/events';
-import { COURSE } from '.';
+import { ADVANCED, BASICS } from '.';
 import { makeCtx, type CourseModule } from './types';
 
-const mod = (id: string) => COURSE.find((m) => m.id === id)!;
+const EXCEL: CourseModule[] = [...BASICS, ...ADVANCED];
+const mod = (id: string) => EXCEL.find((m) => m.id === id)!;
 
 /** Little helper that edits a workbook the way a learner would. */
 class Book {
@@ -69,7 +70,7 @@ function nothingPassesAtStart(m: CourseModule) {
 
 describe('course modules', () => {
   it('no task is already done in a fresh workbook', () => {
-    for (const m of COURSE) expect(nothingPassesAtStart(m), m.id).toEqual([]);
+    for (const m of EXCEL) expect(nothingPassesAtStart(m), m.id).toEqual([]);
   });
 
   it('module 3: formatting tasks pass when done', () => {

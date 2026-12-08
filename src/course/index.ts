@@ -11,16 +11,23 @@ import module4 from './module4';
 import module5 from './module5';
 import module6 from './module6';
 import module7 from './module7';
-import type { CourseModule } from './types';
+import type { AnyModule, CourseModule, WordModule } from './types';
+import word1 from './word1';
+import word2 from './word2';
+import word3 from './word3';
+import word4 from './word4';
+import word5 from './word5';
+import word6 from './word6';
 
 export const BASICS: CourseModule[] = [module1, module2, module3, module4, module5, module6, module7];
 export const ADVANCED: CourseModule[] = [adv1, adv2, adv3, adv4, adv5, adv6];
-export const COURSE: CourseModule[] = [...BASICS, ...ADVANCED];
+export const WORD: WordModule[] = [word1, word2, word3, word4, word5, word6];
+export const COURSE: AnyModule[] = [...BASICS, ...ADVANCED, ...WORD];
 
-export type CourseId = 'basics' | 'advanced';
+export type CourseId = 'basics' | 'advanced' | 'word';
 
-/** The two courses, each with its own page (#/basics, #/advanced) under the common home page. */
-export const COURSES: { id: CourseId; title: string; blurb: string; mark: string; modules: CourseModule[] }[] = [
+/** The courses, each with its own page (#/basics, #/advanced, #/word) under the common home page. */
+export const COURSES: { id: CourseId; title: string; blurb: string; mark: string; modules: AnyModule[] }[] = [
   { id: 'basics', title: 'Excel Basics', blurb: 'Seven modules: from moving around the grid to a finished report.', mark: '=SUM()', modules: BASICS },
   {
     id: 'advanced',
@@ -29,14 +36,21 @@ export const COURSES: { id: CourseId; title: string; blurb: string; mark: string
     mark: '=LET()',
     modules: ADVANCED,
   },
+  {
+    id: 'word',
+    title: 'Word Basics',
+    blurb: 'Five modules and a final project: typing, styles, tables and pictures, review and sharing.',
+    mark: '¶',
+    modules: WORD,
+  },
 ];
 
-export const courseOf = (m: CourseModule): CourseId => (m.course === 'advanced' ? 'advanced' : 'basics');
+export const courseOf = (m: AnyModule): CourseId => (m.course === 'advanced' ? 'advanced' : m.course === 'word' ? 'word' : 'basics');
 
 export const moduleById = (id: string) => COURSE.find((m) => m.id === id);
 
 /** The module after this one in the same course. */
-export const nextModule = (m: CourseModule) => COURSE.find((x) => x.course === m.course && x.num === m.num + 1);
+export const nextModule = (m: AnyModule) => COURSE.find((x) => x.course === m.course && x.num === m.num + 1);
 
-/** UI label template for a module's number: "Module {n}" in Basics, "Advanced {n}" in Advanced. */
-export const numLabel = (m: CourseModule) => (m.course === 'advanced' ? 'Advanced {n}' : 'Module {n}');
+/** UI label template for a module's number: "Module {n}" in Basics, "Advanced {n}" in Advanced, "Word {n}" in Word. */
+export const numLabel = (m: AnyModule) => (m.course === 'advanced' ? 'Advanced {n}' : m.course === 'word' ? 'Word {n}' : 'Module {n}');

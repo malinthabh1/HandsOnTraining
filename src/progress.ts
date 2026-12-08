@@ -104,16 +104,17 @@ export function mergeProgress(cur: Progress, incoming: unknown): Progress {
 
 const wbKey = (id: string, version: number) => `epl:wb:${id}:v${version}`;
 
-export function loadWorkbook(id: string, version: number): Workbook | null {
+/** The saved practice workbook (Excel) or document (Word) of a module. */
+export function loadWorkbook<T = Workbook>(id: string, version: number): T | null {
   try {
     const raw = localStorage.getItem(wbKey(id, version));
-    return raw ? (JSON.parse(raw) as Workbook) : null;
+    return raw ? (JSON.parse(raw) as T) : null;
   } catch {
     return null;
   }
 }
 
-export function saveWorkbook(id: string, version: number, wb: Workbook) {
+export function saveWorkbook(id: string, version: number, wb: unknown) {
   try {
     localStorage.setItem(wbKey(id, version), JSON.stringify(wb));
   } catch {

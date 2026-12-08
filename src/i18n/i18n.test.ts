@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { COURSE } from '../course';
-import { makeCtx } from '../course/types';
+import { makeCtx, type CheckResult } from '../course/types';
+import { makeWordCtx } from '../word/ctx';
 import { COURSE_SI, localize, msgIn } from './course';
 import { translateMsg } from './lang';
 import { MSG_SI } from './msg-si';
@@ -63,9 +64,9 @@ describe('Sinhala course content', () => {
       });
 
       it('translates the messages a learner sees on a fresh workbook', () => {
-        const ctx = makeCtx(mod.build(), [], {});
+        const ctx = mod.app === 'word' ? makeWordCtx(mod.build(), [], {}) : makeCtx(mod.build(), [], {});
         for (const task of mod.tasks) {
-          const msg = task.check(ctx).msg;
+          const msg = (task.check as (c: unknown) => CheckResult)(ctx).msg;
           if (msg) expect(msgIn('si', msg, mod.id), `${task.id}: ${msg}`).not.toBe(msg);
         }
       });

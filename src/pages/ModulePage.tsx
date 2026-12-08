@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import { courseOf, nextModule, numLabel } from '../course';
-import { makeCtx, type CourseModule, type Task } from '../course/types';
+import { makeCtx, type AnyModule, type Task } from '../course/types';
 import type { Workbook } from '../engine/types';
 import Grid from '../grid/Grid';
 import type { GridEvent } from '../grid/events';
@@ -9,9 +9,12 @@ import LangSwitch from '../i18n/LangSwitch';
 import { useLang, useT } from '../i18n/lang';
 import { clearWorkbook, loadWorkbook, saveWorkbook, taskKey, type Progress, type TaskProgress } from '../progress';
 import { Keys, Rich } from '../ui/Rich';
+import { makeWordCtx, type WordEvent } from '../word/ctx';
+import type { WordDoc } from '../word/model';
+import WordEditor from '../word/WordEditor';
 
 interface Props {
-  mod: CourseModule;
+  mod: AnyModule;
   progress: Progress;
   update: (k: string, fn: (t: TaskProgress) => TaskProgress) => void;
 }
@@ -25,29 +28,37 @@ interface Feedback {
 const MAX_UNDO = 100;
 const MAX_LOG = 400;
 
+/** The practice file of a module: a workbook (Excel) or a document (Word). */
+type Data = Workbook | WordDoc;
+type AnyEvent = GridEvent | WordEvent;
+
 export default function ModulePage({ mod: modEn, progress, update }: Props) {
   const lang = useLang();
   const t = useT();
   const tr = t;
   const mod = localize(modEn, lang);
-  const [wb, setWb] = useState<Workbook>(() => loadWorkbook(mod.id, mod.version) ?? mod.build());
+  const isWord = mod.app === 'word';
+  const [wb, setWb] = useState<Data>(() => loadWorkbook<Data>(mod.id, mod.version) ?? mod.build());
   const wbRef = useRef(wb);
   wbRef.current = wb;
-  const undoStack = useRef<Workbook[]>([]);
-  const redoStack = useRef<Workbook[]>([]);
+  const undoStack = useRef<Data[]>([]);
+  const redoStack = useRef<Data[]>([]);
   const [, rerender] = useReducer((x: number) => x + 1, 0);
-  const [log, setLog] = useState<GridEvent[]>([]);
-  const isDone = (t: Task) => !!progress.tasks[taskKey(mod.id, t.id)]?.done;
-  const [taskId, setTaskId] = useState(() => (mod.tasks.find((t) => !isDone(t)) ?? mod.tasks[0]).id);
+  const [log, setLog] = useState<AnyEvent[]>([]);
+  const tasks = mod.tasks as Task<unknown>[];
+  const ctxOf = (d: Data, l: AnyEvent[], a: Record<string, number>): unknown =>
+    isWord ? makeWordCtx(d as WordDoc, l as WordEvent[], a) : makeCtx(d as Workbook, l as GridEvent[], a);
+  const isDone = (t: Task<unknown>) => !!progress.tasks[taskKey(mod.id, t.id)]?.done;
+  const [taskId, setTaskId] = useState(() => (tasks.find((t) => !isDone(t)) ?? tasks[0]).id);
   const [feedback, setFeedback] = useState<Feedback | null>(null);
   const [hintsShown, setHintsShown] = useState<Record<string, number>>({});
   const [learnOpen, setLearnOpen] = useState(true);
   const [ribbonHost, setRibbonHost] = useState<HTMLDivElement | null>(null);
   const [answers, setAnswers] = useState<Record<string, number>>({});
 
-  const task = mod.tasks.find((t) => t.id === taskId)!;
-  const doneCount = mod.tasks.filter(isDone).length;
-  const allDone = doneCount === mod.tasks.length;
+  const task = tasks.find((t) => t.id === taskId)!;
+  const doneCount = tasks.filter(isDone).length;
+  const allDone = doneCount === tasks.length;
   const nextEn = nextModule(mod);
   const next = nextEn && localize(nextEn, lang);
 
@@ -59,8 +70,8 @@ export default function ModulePage({ mod: modEn, progress, update }: Props) {
 
   // Live checking: tasks tick themselves off as soon as they're right.
   useEffect(() => {
-    const ctx = makeCtx(wb, log, answers);
-    for (const t of mod.tasks) {
+    const ctx = ctxOf(wb, log, answers);
+    for (const t of tasks) {
       const k = taskKey(mod.id, t.id);
       if (progress.tasks[k]?.done) continue;
       let ok = false;
@@ -76,7 +87,7 @@ export default function ModulePage({ mod: modEn, progress, update }: Props) {
     }
   }, [wb, log, answers]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  function onChange(nextWb: Workbook, undoable: boolean) {
+  function onChange(nextWb: Data, undoable: boolean) {
     if (undoable) {
       undoStack.current.push(wbRef.current);
       if (undoStack.current.length > MAX_UNDO) undoStack.current.shift();
@@ -86,7 +97,7 @@ export default function ModulePage({ mod: modEn, progress, update }: Props) {
     setWb(nextWb);
   }
 
-  function onEvent(e: GridEvent) {
+  function onEvent(e: AnyEvent) {
     setLog((l) => (l.length >= MAX_LOG ? [...l.slice(-MAX_LOG / 2), e] : [...l, e]));
   }
 
@@ -108,22 +119,24 @@ export default function ModulePage({ mod: modEn, progress, update }: Props) {
     rerender();
   }
 
-  function pickTask(t: Task) {
+  function pickTask(t: Task<unknown>) {
     setTaskId(t.id);
     setFeedback(null);
-    const idx = wbRef.current.sheets.findIndex((s) => s.name === t.sheet);
-    if (idx >= 0 && idx !== wbRef.current.active) onChange({ ...wbRef.current, active: idx }, false);
+    if (isWord) return;
+    const cur = wbRef.current as Workbook;
+    const idx = cur.sheets.findIndex((s) => s.name === t.sheet);
+    if (idx >= 0 && idx !== cur.active) onChange({ ...cur, active: idx }, false);
     // Hand the keyboard back to the grid so shortcuts work straight away.
     requestAnimationFrame(() => document.querySelector<HTMLElement>('.kb-sink')?.focus({ preventScroll: true }));
   }
 
-  const nextOpen = (after: Task) => {
-    const i = mod.tasks.indexOf(after);
-    return [...mod.tasks.slice(i + 1), ...mod.tasks.slice(0, i)].find((t) => !isDone(t));
+  const nextOpen = (after: Task<unknown>) => {
+    const i = tasks.indexOf(after);
+    return [...tasks.slice(i + 1), ...tasks.slice(0, i)].find((t) => !isDone(t));
   };
 
   function check() {
-    const r = task.check(makeCtx(wb, log, answers));
+    const r = task.check(ctxOf(wb, log, answers));
     update(taskKey(mod.id, task.id), (p) => ({
       ...p,
       checks: p.checks + 1,
@@ -141,7 +154,7 @@ export default function ModulePage({ mod: modEn, progress, update }: Props) {
   }
 
   function reset() {
-    if (!confirm(t('Reset the practice sheets for this module? Your ticked tasks stay ticked.'))) return;
+    if (!confirm(t(isWord ? 'Reset the practice document for this module? Your ticked tasks stay ticked.' : 'Reset the practice sheets for this module? Your ticked tasks stay ticked.'))) return;
     clearWorkbook(mod.id, mod.version);
     const fresh = mod.build();
     undoStack.current = [];
@@ -152,7 +165,8 @@ export default function ModulePage({ mod: modEn, progress, update }: Props) {
     setWb(fresh);
   }
 
-  const sheetOf = useMemo(() => new Set(wb.sheets.map((s) => s.name)), [wb.sheets]);
+  const sheets = isWord ? null : (wb as Workbook).sheets;
+  const sheetOf = useMemo(() => new Set((sheets ?? []).map((s) => s.name)), [sheets]);
 
   return (
     <div className="mod">
@@ -163,15 +177,15 @@ export default function ModulePage({ mod: modEn, progress, update }: Props) {
         <div className="mod-title">
           <span className="mod-num">{t(numLabel(mod), { n: mod.num })}</span> {mod.title}
         </div>
-        <div className="pill" aria-label={t('{done} of {total} tasks done', { done: doneCount, total: mod.tasks.length })}>
-          <span className="pill-bar" style={{ width: `${(doneCount / mod.tasks.length) * 100}%` }} />
+        <div className="pill" aria-label={t('{done} of {total} tasks done', { done: doneCount, total: tasks.length })}>
+          <span className="pill-bar" style={{ width: `${(doneCount / tasks.length) * 100}%` }} />
           <span className="pill-text">
-            {t('{done}/{total} tasks', { done: doneCount, total: mod.tasks.length })}
+            {t('{done}/{total} tasks', { done: doneCount, total: tasks.length })}
           </span>
         </div>
         <LangSwitch />
         <button className="ghost" onClick={reset}>
-          {t('Reset sheets')}
+          {t(isWord ? 'Reset document' : 'Reset sheets')}
         </button>
       </header>
 
@@ -243,23 +257,37 @@ export default function ModulePage({ mod: modEn, progress, update }: Props) {
           )}
         </aside>
 
-        <main className="practice">
-          <Grid
-            wb={wb}
-            onChange={onChange}
-            onEvent={onEvent}
-            onUndo={undo}
-            onRedo={redo}
-            canUndo={undoStack.current.length > 0}
-            canRedo={redoStack.current.length > 0}
-            ribbonHost={ribbonHost}
-            title={t(mod.course === 'advanced' ? 'Advanced {n} practice – {sheet}' : 'Module {n} practice – {sheet}', { n: mod.num, sheet: wb.sheets[wb.active]?.name ?? '' })}
-          />
+        <main className={`practice ${isWord ? 'practice-word' : ''}`}>
+          {isWord ? (
+            <WordEditor
+              doc={wb as WordDoc}
+              onChange={onChange}
+              onEvent={onEvent}
+              onUndo={undo}
+              onRedo={redo}
+              canUndo={undoStack.current.length > 0}
+              canRedo={redoStack.current.length > 0}
+              ribbonHost={ribbonHost}
+              title={t('Word {n} practice', { n: mod.num })}
+            />
+          ) : (
+            <Grid
+              wb={wb as Workbook}
+              onChange={onChange}
+              onEvent={onEvent}
+              onUndo={undo}
+              onRedo={redo}
+              canUndo={undoStack.current.length > 0}
+              canRedo={redoStack.current.length > 0}
+              ribbonHost={ribbonHost}
+              title={t(mod.course === 'advanced' ? 'Advanced {n} practice – {sheet}' : 'Module {n} practice – {sheet}', { n: mod.num, sheet: (wb as Workbook).sheets[(wb as Workbook).active]?.name ?? '' })}
+            />
+          )}
         </main>
 
         <aside className="tasks" aria-label={t('Practice tasks')}>
           <h2>{t('Practice tasks')}</h2>
-          <p className="tasks-sub">{t('About {n} minutes. Pick a task to open its sheet.', { n: mod.minutes })}</p>
+          <p className="tasks-sub">{t(isWord ? 'About {n} minutes. Tasks tick themselves off as you work.' : 'About {n} minutes. Pick a task to open its sheet.', { n: mod.minutes })}</p>
           {allDone && (
             <div className="complete">
               <strong>{t('Module complete!')}</strong>
@@ -276,7 +304,7 @@ export default function ModulePage({ mod: modEn, progress, update }: Props) {
             </div>
           )}
           <ol className="task-list">
-            {mod.tasks.map((t, i) => {
+            {tasks.map((t, i) => {
               const done = isDone(t);
               const open = t.id === taskId;
               const shown = hintsShown[t.id] ?? 0;
@@ -292,7 +320,7 @@ export default function ModulePage({ mod: modEn, progress, update }: Props) {
                   </button>
                   {open && (
                     <div className="task-body">
-                      {sheetOf.has(t.sheet) && <div className="task-sheet">{tr('Sheet: {name}', { name: t.sheet })}</div>}
+                      {t.sheet && sheetOf.has(t.sheet) && <div className="task-sheet">{tr('Sheet: {name}', { name: t.sheet })}</div>}
                       <ol className="steps">
                         {t.steps.map((s, j) => (
                           <li key={j}>

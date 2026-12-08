@@ -4,6 +4,8 @@ import { SheetCalc } from '../engine/formula';
 import { makeSheet, withCells } from '../engine/sheet';
 import type { Cell, CellStyle, Rng, Sheet, Value, Workbook } from '../engine/types';
 import type { GridEvent } from '../grid/events';
+import type { WordCtx } from '../word/ctx';
+import type { WordDoc } from '../word/model';
 
 export interface CheckResult {
   pass: boolean;
@@ -41,18 +43,18 @@ export interface QuizQuestion {
   why: string;
 }
 
-export interface Task {
+export interface Task<C = CheckCtx> {
   id: string;
   title: string;
-  /** Sheet that opens when the learner picks this task */
-  sheet: string;
+  /** Sheet that opens when the learner picks this task (Excel modules) */
+  sheet?: string;
   /** Rich text: **bold**, `A1`, [[Ctrl + Down]] for keys */
   steps: string[];
   hints: string[];
   success: string;
   /** Multiple-choice questions answered in the task panel */
   quiz?: QuizQuestion[];
-  check(ctx: CheckCtx): CheckResult;
+  check(ctx: C): CheckResult;
 }
 
 export interface LearnSection {
@@ -63,21 +65,35 @@ export interface LearnSection {
   tip?: string;
 }
 
-export interface CourseModule {
+interface ModuleBase<C> {
   id: string;
   num: number;
   title: string;
   tagline: string;
   minutes: number;
   available: boolean;
-  /** Bump when the starting workbook changes, so saved copies of the old one are discarded. */
+  /** Bump when the starting workbook or document changes, so saved copies of the old one are discarded. */
   version: number;
   /** Which course the module belongs to (Basics when left out). */
-  course?: 'advanced';
+  course?: 'advanced' | 'word';
   learn: LearnSection[];
-  tasks: Task[];
+  tasks: Task<C>[];
+}
+
+/** An Excel module: practice in the spreadsheet grid. */
+export interface CourseModule extends ModuleBase<CheckCtx> {
+  app?: 'excel';
   build(): Workbook;
 }
+
+/** A Word module: practice in the document editor. */
+export interface WordModule extends ModuleBase<WordCtx> {
+  app: 'word';
+  course: 'word';
+  build(): WordDoc;
+}
+
+export type AnyModule = CourseModule | WordModule;
 
 /* ---------------------------------------------------------------- helpers */
 

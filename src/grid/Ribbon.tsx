@@ -172,11 +172,13 @@ interface BtnProps {
   onClick?: () => void;
   caret?: boolean;
   later_fn?: (f: string, w: string) => void;
+  /** The app named in the tooltip of a command this practice doesn't cover */
+  app?: string;
 }
 
-function Btn({ icon, label, tip, big, showLabel = big, on, disabled, later, onClick, caret, later_fn }: BtnProps) {
+function Btn({ icon, label, tip, big, showLabel = big, on, disabled, later, onClick, caret, later_fn, app = 'Excel' }: BtnProps) {
   const isLater = !!later;
-  const title = isLater ? `${label}\nIn Excel this is here. You'll use it in ${later}.` : tip;
+  const title = isLater ? `${label}\nIn ${app} this is here. You'll use it in ${later}.` : tip;
   return (
     <button
       type="button"
@@ -315,12 +317,16 @@ function ColorBtn({
   colors,
   initial,
   apply,
+  tip,
+  noneLabel,
 }: {
   icon: React.ReactNode;
   label: string;
   colors: string[];
   initial: string;
   apply: (c: string | null) => void;
+  tip?: string;
+  noneLabel?: string;
 }) {
   const [color, setColor] = useState(initial);
   const [open, setOpen] = useState(false);
@@ -330,7 +336,7 @@ function ColorBtn({
       <button
         type="button"
         className="rb-btn small"
-        title={`${label}\nColour the selected cells.`}
+        title={tip ?? `${label}\nColour the selected cells.`}
         aria-label={label}
         onMouseDown={keepFocus}
         onClick={() => apply(color)}
@@ -378,7 +384,7 @@ function ColorBtn({
               apply(null);
             }}
           >
-            {label === 'Fill Color' ? 'No Fill' : 'Automatic'}
+            {noneLabel ?? (label === 'Fill Color' ? 'No Fill' : 'Automatic')}
           </button>
         </div>
       )}
@@ -1078,3 +1084,5 @@ function SplitBig({
   );
 }
 
+
+export { Btn, ColorBtn, Col, Group, MenuBtn, MenuList, Row, SplitBig, keepFocus, placeMenu, useOutsideClose };

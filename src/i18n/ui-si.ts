@@ -5,12 +5,8 @@ export const UI_SI: Record<string, string> = {
 
   // Home
   'Excel Basics Practice Lab': 'Excel මූලික පුහුණු විද්‍යාගාරය',
-  'Hands-on practice for the Excel Basics digital training. Work in a spreadsheet grid right in your browser. Every task checks itself and explains what went wrong.':
-    'Excel Basics ඩිජිටල් පුහුණුව සඳහා අතින්ම කරන පුහුණුව. ඔබේ browser එකේම ඇති spreadsheet එකක වැඩ කරන්න. සෑම task එකක්ම තමන්ම පරීක්ෂා කර, වැරදුණේ කොතැනද කියා පැහැදිලි කරයි.',
   Learn: 'ඉගෙන ගන්න',
-  'Short notes from the course, beside the grid': 'පාඨමාලාවේ කෙටි සටහන්, grid එක අසලම',
   Practise: 'පුහුණු වන්න',
-  'Real keyboard shortcuts, fill handle and formulas': 'සැබෑ keyboard shortcuts, fill handle සහ formulas',
   Check: 'පරීක්ෂා කරන්න',
   'Instant feedback, hints when you’re stuck': 'වහාම ප්‍රතිචාර, හිර වූ විට ඉඟි',
   Modules: 'පාඩම්',
@@ -30,8 +26,6 @@ export const UI_SI: Record<string, string> = {
   'Import progress…': 'ප්‍රගතිය import කරන්න…',
   'Progress imported. Tasks done in either copy are now ticked.': 'ප්‍රගතිය import කළා. පිටපත් දෙකෙන් ඕනෑම එකක නිම කළ tasks දැන් tick වී ඇත.',
   'That file could not be read.': 'එම ගොනුව කියවිය නොහැකි විය.',
-  'Practice companion to the Excel Basics digital training. Not affiliated with Microsoft; Excel is a trademark of Microsoft Corporation.':
-    'Excel Basics ඩිජිටල් පුහුණුවට සහාය වන පුහුණු මෙවලමකි. Microsoft සමඟ සම්බන්ධයක් නැත; Excel යනු Microsoft Corporation හි වෙළඳ ලකුණකි.',
 
   // Module page
   '← All modules': '← සියලු පාඩම්',
@@ -67,10 +61,6 @@ export const UI_SI: Record<string, string> = {
   'Excel Advanced': 'Excel උසස්',
   'Seven modules: from moving around the grid to a finished report.': 'පාඩම් හතක්: grid එක වටා යාමේ සිට සම්පූර්ණ වාර්තාවක් දක්වා.',
   'Six modules: structured data, dynamic arrays, PivotTables, dashboards and automation.': 'පාඩම් හයක්: ව්‍යුහගත data, dynamic arrays, PivotTables, dashboards සහ ස්වයංක්‍රීයකරණය.',
-  'Hands-on practice for the Excel Basics and Excel Advanced digital trainings. Work in a spreadsheet grid right in your browser. Every task checks itself and explains what went wrong.':
-    'Excel Basics සහ Excel Advanced ඩිජිටල් පුහුණු සඳහා අතින්ම කරන පුහුණුව. ඔබේ browser එකේම ඇති spreadsheet එකක වැඩ කරන්න. සෑම task එකක්ම තමන්ම පරීක්ෂා කර, වැරදුණේ කොතැනද කියා පැහැදිලි කරයි.',
-  'Practice companion to the Excel Basics and Excel Advanced digital trainings. Not affiliated with Microsoft; Excel is a trademark of Microsoft Corporation.':
-    'Excel Basics සහ Excel Advanced ඩිජිටල් පුහුණුවලට සහාය වන පුහුණු මෙවලමකි. Microsoft සමඟ සම්බන්ධයක් නැත; Excel යනු Microsoft Corporation හි වෙළඳ ලකුණකි.',
   'Advanced {n}': 'උසස් {n}',
   'Advanced {n} practice – {sheet}': 'උසස් {n} පුහුණුව – {sheet}',
   'Advanced {n}: {title} · Excel Practice Lab': 'උසස් {n}: {title} · Excel පුහුණු විද්‍යාගාරය',
@@ -79,4 +69,19 @@ export const UI_SI: Record<string, string> = {
   '{n} modules': 'පාඩම් {n}',
   '{total} tasks · Open course →': 'Tasks {total} · පාඨමාලාව විවෘත කරන්න →',
   '{done}/{total} · Open course →': '{done}/{total} · පාඨමාලාව විවෘත කරන්න →',
+  // Word Basics
+  'Word Basics': 'Word මූලික',
+  'Five modules and a final project: typing, styles, tables and pictures, review and sharing.': 'පාඩම් පහක් සහ අවසාන ව්‍යාපෘතියක්: type කිරීම, styles, tables සහ පින්තූර, review සහ බෙදා ගැනීම.',
+  'Hands-on practice for the Excel Basics, Excel Advanced and Word Basics digital trainings. Work in a spreadsheet or a document right in your browser. Every task checks itself and explains what went wrong.':
+    'Excel Basics, Excel Advanced සහ Word Basics ඩිජිටල් පුහුණු සඳහා අතින්ම කරන පුහුණුව. ඔබේ browser එකේම ඇති spreadsheet එකක හෝ document එකක වැඩ කරන්න. සෑම task එකක්ම තමන්ම පරීක්ෂා කර, වැරදුණේ කොතැනද කියා පැහැදිලි කරයි.',
+  'Practice companion to the Excel Basics, Excel Advanced and Word Basics digital trainings. Not affiliated with Microsoft; Excel and Word are trademarks of Microsoft Corporation.':
+    'Excel Basics, Excel Advanced සහ Word Basics ඩිජිටල් පුහුණුවලට සහාය වන පුහුණු මෙවලමකි. Microsoft සමඟ සම්බන්ධයක් නැත; Excel සහ Word යනු Microsoft Corporation හි වෙළඳ ලකුණු වේ.',
+  'Short notes from the course, beside the practice': 'පාඨමාලාවේ කෙටි සටහන්, පුහුණුව අසලම',
+  'Real keyboard shortcuts, ribbons and dialogs': 'සැබෑ keyboard shortcuts, ribbons සහ dialogs',
+  'Word {n}': 'Word {n}',
+  'Word {n} practice': 'Word {n} පුහුණුව',
+  'Word {n}: {title} · Excel Practice Lab': 'Word {n}: {title} · Excel පුහුණු විද්‍යාගාරය',
+  'Reset document': 'Document එක නැවත සකසන්න',
+  'Reset the practice document for this module? Your ticked tasks stay ticked.': 'මේ පාඩමේ පුහුණු document එක නැවත සකසන්නද? ඔබ tick කළ tasks එලෙසම පවතී.',
+  'About {n} minutes. Tasks tick themselves off as you work.': 'මිනිත්තු {n} ක් පමණ. ඔබ වැඩ කරන විට tasks තමන්වම tick වේ.',
 };

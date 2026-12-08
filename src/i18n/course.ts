@@ -1,9 +1,9 @@
 /**
  * Sinhala for the course content. Each module's English stays in src/course; the overlays in
  * ./si mirror it (lessons in order, tasks by id). Anything missing falls back to English.
- * Excel's own command and button names stay in English, as students will see them in Excel.
+ * Excel's and Word's own command and button names stay in English, as students will see them in the apps.
  */
-import type { CourseModule, LearnSection, Task } from '../course/types';
+import type { AnyModule, LearnSection, Task } from '../course/types';
 import { translateMsg, type Lang } from './lang';
 import { MSG_SI } from './msg-si';
 import m1 from './si/m1';
@@ -19,6 +19,12 @@ import a3 from './si/a3';
 import a4 from './si/a4';
 import a5 from './si/a5';
 import a6 from './si/a6';
+import w1 from './si/w1';
+import w2 from './si/w2';
+import w3 from './si/w3';
+import w4 from './si/w4';
+import w5 from './si/w5';
+import w6 from './si/w6';
 
 export interface LearnSi {
   title?: string;
@@ -46,7 +52,7 @@ export interface ModuleSi {
   msgs?: Record<string, string>;
 }
 
-export const COURSE_SI: Record<string, ModuleSi> = { m1, m2, m3, m4, m5, m6, m7, a1, a2, a3, a4, a5, a6 };
+export const COURSE_SI: Record<string, ModuleSi> = { m1, m2, m3, m4, m5, m6, m7, a1, a2, a3, a4, a5, a6, w1, w2, w3, w4, w5, w6 };
 
 const each = <T>(en: T[], si: (T | undefined)[] | undefined): T[] => en.map((x, i) => si?.[i] ?? x);
 
@@ -64,7 +70,7 @@ function learnSection(en: LearnSection, si: LearnSi | undefined): LearnSection {
   };
 }
 
-function task(en: Task, si: TaskSi | undefined): Task {
+function task<C>(en: Task<C>, si: TaskSi | undefined): Task<C> {
   if (!si) return en;
   return {
     ...en,
@@ -79,22 +85,22 @@ function task(en: Task, si: TaskSi | undefined): Task {
   };
 }
 
-const cache = new Map<CourseModule, CourseModule>();
+const cache = new Map<AnyModule, AnyModule>();
 
-/** The module with its text in the given language (checks and workbook unchanged). */
-export function localize(mod: CourseModule, lang: Lang): CourseModule {
+/** The module with its text in the given language (checks and practice file unchanged). */
+export function localize<M extends AnyModule>(mod: M, lang: Lang): M {
   if (lang === 'en') return mod;
   const hit = cache.get(mod);
-  if (hit) return hit;
+  if (hit) return hit as M;
   const si = COURSE_SI[mod.id];
-  const out: CourseModule = !si
+  const out: M = !si
     ? mod
     : {
         ...mod,
         title: si.title ?? mod.title,
         tagline: si.tagline ?? mod.tagline,
         learn: mod.learn.map((s, i) => learnSection(s, si.learn?.[i])),
-        tasks: mod.tasks.map((t) => task(t, si.tasks?.[t.id])),
+        tasks: (mod.tasks as Task<unknown>[]).map((t) => task(t, si.tasks?.[t.id])),
       };
   cache.set(mod, out);
   return out;

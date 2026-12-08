@@ -30,7 +30,7 @@ export default function App() {
     const tr = (en: string) => (lang === 'si' ? (UI_SI[en] ?? en) : en);
     const m = mod && localize(mod, lang);
     document.title = m?.available
-      ? fill(tr(m.course === 'advanced' ? 'Advanced {n}: {title} · Excel Practice Lab' : 'Module {n}: {title} · Excel Practice Lab'), { n: m.num, title: m.title })
+      ? fill(tr(m.course === 'advanced' ? 'Advanced {n}: {title} · Excel Practice Lab' : m.course === 'word' ? 'Word {n}: {title} · Excel Practice Lab' : 'Module {n}: {title} · Excel Practice Lab'), { n: m.num, title: m.title })
       : course
         ? `${tr(course.title)} · ${tr('Excel Practice Lab')}`
         : tr('Excel Practice Lab');
