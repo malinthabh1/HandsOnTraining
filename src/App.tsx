@@ -1,11 +1,13 @@
-import { useEffect, useState } from 'react';
+import { lazy, Suspense, useEffect, useState } from 'react';
+import { loadModulePage, prefetchFor } from './chunks';
 import { COURSES, moduleById } from './course';
 import { localize } from './i18n/course';
 import { fill, useLang } from './i18n/lang';
 import { UI_SI } from './i18n/ui-si';
 import Home from './pages/Home';
-import ModulePage from './pages/ModulePage';
 import { useProgress } from './progress';
+
+const ModulePage = lazy(loadModulePage);
 
 /** Hash routing (#/m1) so the static build works on GitHub Pages without 404s on refresh. */
 function useRoute() {
@@ -40,6 +42,24 @@ export default function App() {
     window.scrollTo(0, 0);
   }, [mod, course]);
 
-  if (mod?.available) return <ModulePage key={mod.id} mod={mod} progress={progress} update={update} />;
+  // On the home and course pages, fetch the module page (and its editor) in the background.
+  useEffect(() => {
+    if (!mod?.available) prefetchFor(course?.id);
+  }, [mod, course]);
+
+  if (mod?.available)
+    return (
+      <Suspense fallback={<Loading text={lang === 'si' ? UI_SI['Loading the practice…'] : 'Loading the practice…'} />}>
+        <ModulePage key={mod.id} mod={mod} progress={progress} update={update} />
+      </Suspense>
+    );
   return <Home key={course?.id ?? 'home'} progress={progress} setLearner={setLearner} replace={replace} course={course?.id} />;
+}
+
+function Loading({ text }: { text: string }) {
+  return (
+    <div className="page-loading" role="status">
+      {text}
+    </div>
+  );
 }

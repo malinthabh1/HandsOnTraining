@@ -1,0 +1,23 @@
+/**
+ * The heavy parts of the app load on demand, so the home page appears quickly: the module page,
+ * the spreadsheet grid (Excel modules) and the Word editor (Word modules). The home and course
+ * pages also fetch them in the background once the browser is idle.
+ */
+export const loadModulePage = () => import('./pages/ModulePage');
+export const loadGrid = () => import('./grid/Grid');
+export const loadWordEditor = () => import('./word/WordEditor');
+
+function idle(fn: () => void) {
+  if (typeof window.requestIdleCallback === 'function') window.requestIdleCallback(fn, { timeout: 4000 });
+  else setTimeout(fn, 1500);
+}
+
+/** Fetch what the next page will need. Failures are ignored: the page loads it again when opened. */
+export function prefetchFor(course: string | undefined) {
+  idle(() => {
+    const quiet = (p: Promise<unknown>) => p.catch(() => undefined);
+    quiet(loadModulePage());
+    if (course === 'word') quiet(loadWordEditor());
+    else if (course === 'basics' || course === 'advanced') quiet(loadGrid());
+  });
+}

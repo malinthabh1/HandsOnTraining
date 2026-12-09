@@ -84,4 +84,5 @@ export const UI_SI: Record<string, string> = {
   'Reset document': 'Document එක නැවත සකසන්න',
   'Reset the practice document for this module? Your ticked tasks stay ticked.': 'මේ පාඩමේ පුහුණු document එක නැවත සකසන්නද? ඔබ tick කළ tasks එලෙසම පවතී.',
   'About {n} minutes. Tasks tick themselves off as you work.': 'මිනිත්තු {n} ක් පමණ. ඔබ වැඩ කරන විට tasks තමන්වම tick වේ.',
+  'Loading the practice…': 'පුහුණුව load වෙමින්…',
 };

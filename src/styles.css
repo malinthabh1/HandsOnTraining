@@ -2513,3 +2513,12 @@ input.wide {
     grid-template-columns: 1fr;
   }
 }
+
+/* Shown while the module page or its editor is still loading */
+.page-loading {
+  display: grid;
+  place-items: center;
+  min-height: 40vh;
+  color: var(--muted, #5b6560);
+  font-size: 15px;
+}

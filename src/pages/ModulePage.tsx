@@ -1,8 +1,8 @@
-import { useEffect, useMemo, useReducer, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useReducer, useRef, useState } from 'react';
+import { loadGrid, loadWordEditor } from '../chunks';
 import { courseOf, nextModule, numLabel } from '../course';
 import { makeCtx, type AnyModule, type Task } from '../course/types';
 import type { Workbook } from '../engine/types';
-import Grid from '../grid/Grid';
 import type { GridEvent } from '../grid/events';
 import { localize, msgIn } from '../i18n/course';
 import LangSwitch from '../i18n/LangSwitch';
@@ -11,7 +11,9 @@ import { clearWorkbook, loadWorkbook, saveWorkbook, taskKey, type Progress, type
 import { Keys, Rich } from '../ui/Rich';
 import { makeWordCtx, type WordEvent } from '../word/ctx';
 import type { WordDoc } from '../word/model';
-import WordEditor from '../word/WordEditor';
+
+const Grid = lazy(loadGrid);
+const WordEditor = lazy(loadWordEditor);
 
 interface Props {
   mod: AnyModule;
@@ -258,6 +260,7 @@ export default function ModulePage({ mod: modEn, progress, update }: Props) {
         </aside>
 
         <main className={`practice ${isWord ? 'practice-word' : ''}`}>
+          <Suspense fallback={<div className="page-loading" role="status">{t('Loading the practice…')}</div>}>
           {isWord ? (
             <WordEditor
               doc={wb as WordDoc}
@@ -283,6 +286,7 @@ export default function ModulePage({ mod: modEn, progress, update }: Props) {
               title={t(mod.course === 'advanced' ? 'Advanced {n} practice – {sheet}' : 'Module {n} practice – {sheet}', { n: mod.num, sheet: (wb as Workbook).sheets[(wb as Workbook).active]?.name ?? '' })}
             />
           )}
+          </Suspense>
         </main>
 
         <aside className="tasks" aria-label={t('Practice tasks')}>
