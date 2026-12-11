@@ -27,10 +27,20 @@ export const COURSE: AnyModule[] = [...BASICS, ...ADVANCED, ...WORD];
 export type CourseId = 'basics' | 'advanced' | 'word';
 
 /** The courses, each with its own page (#/basics, #/advanced, #/word) under the common home page. */
-export const COURSES: { id: CourseId; title: string; blurb: string; mark: string; modules: AnyModule[] }[] = [
-  { id: 'basics', title: 'Excel Basics', blurb: 'Seven modules: from moving around the grid to a finished report.', mark: '=SUM()', modules: BASICS },
+/** The Office app a course practises: sets its colour and icon. */
+export type AppId = 'excel' | 'word';
+
+export const APPS: { id: AppId; name: string }[] = [
+  { id: 'excel', name: 'Excel' },
+  { id: 'word', name: 'Word' },
+];
+
+export const COURSES: { id: CourseId; app: AppId; level: 'Beginner' | 'Intermediate'; title: string; blurb: string; mark: string; modules: AnyModule[] }[] = [
+  { id: 'basics', app: 'excel', level: 'Beginner', title: 'Excel Basics', blurb: 'Seven modules: from moving around the grid to a finished report.', mark: '=SUM()', modules: BASICS },
   {
     id: 'advanced',
+    app: 'excel',
+    level: 'Intermediate',
     title: 'Excel Advanced',
     blurb: 'Six modules: structured data, dynamic arrays, PivotTables, dashboards and automation.',
     mark: '=LET()',
@@ -38,6 +48,8 @@ export const COURSES: { id: CourseId; title: string; blurb: string; mark: string
   },
   {
     id: 'word',
+    app: 'word',
+    level: 'Beginner',
     title: 'Word Basics',
     blurb: 'Five modules and a final project: typing, styles, tables and pictures, review and sharing.',
     mark: '¶',
@@ -54,3 +66,6 @@ export const nextModule = (m: AnyModule) => COURSE.find((x) => x.course === m.co
 
 /** UI label template for a module's number: "Module {n}" in Basics, "Advanced {n}" in Advanced, "Word {n}" in Word. */
 export const numLabel = (m: AnyModule) => (m.course === 'advanced' ? 'Advanced {n}' : m.course === 'word' ? 'Word {n}' : 'Module {n}');
+
+/** The app (Excel or Word) a module belongs to. */
+export const appOf = (m: AnyModule): AppId => (m.course === 'word' ? 'word' : 'excel');

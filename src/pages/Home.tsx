@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { COURSES, type CourseId } from '../course';
+import { APPS, COURSES, courseOf, moduleById, numLabel, type AppId, type CourseId } from '../course';
 import { localize } from '../i18n/course';
 import LangSwitch from '../i18n/LangSwitch';
 import { useLang, useT } from '../i18n/lang';
@@ -9,12 +9,60 @@ interface Props {
   progress: Progress;
   setLearner: (s: string) => void;
   replace: (p: Progress) => void;
-  /** Show one course's modules; leave out for the common home page with both courses. */
+  /** Show one course's modules; leave out for the common home page with every course. */
   course?: CourseId;
+}
+
+/** Knowvia's mark: a "K" in a rounded square. */
+export function Logo() {
+  return (
+    <svg className="logo" viewBox="0 0 32 32" aria-hidden>
+      <rect width="32" height="32" rx="8" />
+      <path d="M10 8v16M10 16l9-8M13.5 13l6.5 11" />
+    </svg>
+  );
+}
+
+/** A plain icon per app: a grid for Excel, lines of text for Word. */
+export function AppIcon({ app }: { app: AppId }) {
+  return (
+    <svg className={`app-icon app-${app}`} viewBox="0 0 24 24" aria-hidden>
+      <rect x="1" y="1" width="22" height="22" rx="6" />
+      {app === 'excel' ? (
+        <path d="M6 9h12M6 13h12M6 17h12M10.5 6v13M6 6h12v13H6z" />
+      ) : (
+        <path d="M6 7h12M6 10.5h12M6 14h12M6 17.5h7" />
+      )}
+    </svg>
+  );
+}
+
+/** "~2 h 15 min" from minutes. */
+function duration(min: number, t: ReturnType<typeof useT>) {
+  const h = Math.floor(min / 60);
+  const m = Math.round((min % 60) / 5) * 5;
+  if (!h) return t('~{n} min', { n: min });
+  return m ? t('~{h} h {m} min', { h, m }) : t('~{h} h', { h });
+}
+
+function Ring({ done, total, label }: { done: number; total: number; label: string }) {
+  const r = 15;
+  const c = 2 * Math.PI * r;
+  const f = total ? done / total : 0;
+  return (
+    <div className="ring" role="img" aria-label={label}>
+      <svg viewBox="0 0 36 36" aria-hidden>
+        <circle cx="18" cy="18" r={r} className="ring-bg" />
+        {f > 0 && <circle cx="18" cy="18" r={r} className="ring-fg" strokeDasharray={`${f * c} ${c}`} />}
+      </svg>
+      <span>{Math.round(f * 100)}%</span>
+    </div>
+  );
 }
 
 export default function Home({ progress, setLearner, replace, course }: Props) {
   const fileRef = useRef<HTMLInputElement>(null);
+  const coursesRef = useRef<HTMLElement>(null);
   const [note, setNote] = useState<string | null>(null);
   const lang = useLang();
   const t = useT();
@@ -25,11 +73,22 @@ export default function Home({ progress, setLearner, replace, course }: Props) {
       const done = m.tasks.filter((t) => progress.tasks[taskKey(m.id, t.id)]?.done).length;
       return { m, done, total: m.tasks.length };
     });
-    return { ...c, stats, done: stats.reduce((s, x) => s + x.done, 0), total: stats.reduce((s, x) => s + x.total, 0) };
+    return {
+      ...c,
+      stats,
+      minutes: c.modules.reduce((s, m) => s + m.minutes, 0),
+      done: stats.reduce((s, x) => s + x.done, 0),
+      total: stats.reduce((s, x) => s + x.total, 0),
+    };
   });
   const allTasks = courses.reduce((s, x) => s + x.total, 0);
   const allDone = courses.reduce((s, x) => s + x.done, 0);
   const one = course ? courses.find((c) => c.id === course) : undefined;
+
+  // The module to resume: the last one opened, or the first unfinished one in its course.
+  const lastEn = progress.last ? moduleById(progress.last) : undefined;
+  const last = lastEn?.available ? localize(lastEn, lang) : undefined;
+  const lastStats = last && courses.find((c) => c.id === courseOf(last))?.stats.find((s) => s.m.id === last.id);
 
   async function onImport(f: File) {
     try {
@@ -37,7 +96,7 @@ export default function Home({ progress, setLearner, replace, course }: Props) {
       replace(merged);
       setNote(t('Progress imported. Tasks done in either copy are now ticked.'));
     } catch (e) {
-      setNote(e instanceof Error ? e.message : t('That file could not be read.'));
+      setNote(e instanceof Error ? t(e.message) : t('That file could not be read.'));
     }
   }
 
@@ -47,50 +106,48 @@ export default function Home({ progress, setLearner, replace, course }: Props) {
     </div>
   );
 
-  return (
-    <div className="home">
-      {one ? (
-        <header className="hero">
-          <div className="hero-mark" aria-hidden>
-            {one.mark}
-          </div>
-          <LangSwitch />
-          <a className="hero-back" href="#/">
-            {t('← All courses')}
-          </a>
-          <h1>{t(one.title)}</h1>
-          <p className="lede">{t(one.blurb)}</p>
-        </header>
-      ) : (
-        <header className="hero">
-          <div className="hero-mark" aria-hidden>
-            =SUM()
-          </div>
-          <LangSwitch />
-          <h1>{t('Excel Practice Lab')}</h1>
-          <p className="lede">
-            {t(
-              'Hands-on practice for the Excel Basics, Excel Advanced and Word Basics digital trainings. Work in a spreadsheet or a document right in your browser. Every task checks itself and explains what went wrong.',
-            )}
-          </p>
-          <ol className="how">
-            <li>
-              <strong>{t('Learn')}</strong>
-              <span>{t('Short notes from the course, beside the practice')}</span>
-            </li>
-            <li>
-              <strong>{t('Practise')}</strong>
-              <span>{t('Real keyboard shortcuts, ribbons and dialogs')}</span>
-            </li>
-            <li>
-              <strong>{t('Check')}</strong>
-              <span>{t('Instant feedback, hints when you’re stuck')}</span>
-            </li>
-          </ol>
-        </header>
-      )}
+  const head = (
+    <header className="site-head">
+      <a className="brand" href="#/">
+        <Logo />
+        <span>Knowvia</span>
+      </a>
+      <LangSwitch className="on-light" />
+    </header>
+  );
 
-      {one ? (
+  const footer = (
+    <footer className="foot">
+      {t('Knowvia is a practice companion to the Excel Basics, Excel Advanced and Word Basics digital trainings. Not affiliated with Microsoft; Excel and Word are trademarks of Microsoft Corporation.')}
+    </footer>
+  );
+
+  /* ------------------------------------------------------------ one course */
+  if (one) {
+    return (
+      <div className={`home theme-${one.app}`}>
+        {head}
+        <header className="hero course-hero">
+          <nav className="crumbs" aria-label={t('Breadcrumb')}>
+            <a href="#/">Knowvia</a>
+            <span aria-hidden>›</span>
+            <span>{APPS.find((a) => a.id === one.app)?.name}</span>
+          </nav>
+          <div className="course-hero-row">
+            <AppIcon app={one.app} />
+            <div>
+              <h1>{t(one.title)}</h1>
+              <p className="lede">{t(one.blurb)}</p>
+            </div>
+          </div>
+          <ul className="chips">
+            <li>{t(one.level)}</li>
+            <li>{t('{n} modules', { n: one.modules.length })}</li>
+            <li>{duration(one.minutes, t)}</li>
+            <li>{t('{done}/{total} tasks done', { done: one.done, total: one.total })}</li>
+          </ul>
+        </header>
+
         <section className="modules" aria-label={t('Modules')}>
           {one.stats.map(({ m, done, total }) => {
             const started = done > 0;
@@ -128,76 +185,185 @@ export default function Home({ progress, setLearner, replace, course }: Props) {
             );
           })}
         </section>
-      ) : (
-        <section className="courses" aria-label={t('Courses')}>
-          {courses.map((c) => (
-            <a key={c.id} className={`card course-card ${c.total && c.done === c.total ? 'finished' : ''}`} href={`#/${c.id}`}>
-              <div className="card-top">
-                <span className="card-num">{c.mark}</span>
-                <span className="card-min">{t('{n} modules', { n: c.modules.length })}</span>
-              </div>
-              <h2>{t(c.title)}</h2>
-              <p>{t(c.blurb)}</p>
-              <div className="card-foot">
-                {bar(c.done, c.total)}
-                <span className="card-status">
-                  {c.done === 0 ? t('{total} tasks · Open course →', { total: c.total }) : t('{done}/{total} · Open course →', { done: c.done, total: c.total })}
-                </span>
-              </div>
-            </a>
-          ))}
-        </section>
-      )}
+        {footer}
+      </div>
+    );
+  }
 
-      {!one && (
-        <section className="panel">
-          <div className="panel-col">
-            <h2>{t('Your progress')}</h2>
-            <p className="big-stat">
-              {allDone}
-              <span>{t('/{n} tasks done', { n: allTasks })}</span>
-            </p>
-            <label className="field">
-              <span>{t('Your name (added to exported progress)')}</span>
-              <input value={progress.learner} onChange={(e) => setLearner(e.target.value)} placeholder={t('e.g. Kasun Perera')} />
-            </label>
+  /* ------------------------------------------------------------ home page */
+  const first = courses[0];
+  return (
+    <div className="home theme-knowvia">
+      {head}
+      <header className="hero home-hero">
+        <div className="hero-text">
+          <h1>{t('Practise Office skills by doing them.')}</h1>
+          <p className="lede">
+            {t('Hands-on Excel and Word practice in your browser, with real ribbons, keyboard shortcuts and dialogs. Every task checks itself and explains what went wrong.')}
+          </p>
+          <div className="row hero-cta">
+            {last ? (
+              <a className="btn on-dark" href={`#/${last.id}`}>
+                {t('Continue: {module} →', { module: `${t(numLabel(last), { n: last.num })} · ${last.title}` })}
+              </a>
+            ) : (
+              <a className="btn on-dark" href={`#/${first.id}`}>
+                {t('Start with {course} →', { course: t(first.title) })}
+              </a>
+            )}
+            <button className="ghost on-dark" onClick={() => coursesRef.current?.scrollIntoView({ behavior: 'smooth' })}>
+              {t('See all courses')}
+            </button>
           </div>
-          <div className="panel-col">
-            <h2>{t('Save or move your progress')}</h2>
-            <p>
-              {t(
-                'Progress is saved in this browser only. Export it to continue on another computer, or to send to your trainer. Clearing browser data removes it.',
-              )}
-            </p>
-            <div className="row">
-              <button className="btn" onClick={() => exportProgress(progress)}>
-                {t('Export progress')}
-              </button>
-              <button className="ghost" onClick={() => fileRef.current?.click()}>
-                {t('Import progress…')}
-              </button>
-              <input
-                ref={fileRef}
-                type="file"
-                accept="application/json,.json"
-                hidden
-                onChange={(e) => {
-                  const f = e.target.files?.[0];
-                  if (f) void onImport(f);
-                  e.target.value = '';
-                }}
-              />
+        </div>
+        <div className="hero-art" aria-hidden>
+          <div className="art-card art-excel">
+            <AppIcon app="excel" />
+            <div className="art-grid">
+              {Array.from({ length: 12 }, (_, i) => (
+                <span key={i} className={i === 5 ? 'on' : ''} />
+              ))}
             </div>
-            {note && <p className="note">{note}</p>}
           </div>
-        </section>
+          <div className="art-card art-word">
+            <AppIcon app="word" />
+            <div className="art-lines">
+              <span />
+              <span />
+              <span />
+              <span />
+            </div>
+          </div>
+          <div className="art-tick">✓</div>
+        </div>
+      </header>
+
+      {last && lastStats && lastStats.done > 0 && lastStats.done < lastStats.total && (
+        <a className={`resume theme-${courseOf(last) === 'word' ? 'word' : 'excel'}`} href={`#/${last.id}`}>
+          <AppIcon app={courseOf(last) === 'word' ? 'word' : 'excel'} />
+          <div className="resume-text">
+            <span className="resume-label">{t('Continue where you left off')}</span>
+            <strong>
+              {t(numLabel(last), { n: last.num })}: {last.title}
+            </strong>
+            {bar(lastStats.done, lastStats.total)}
+          </div>
+          <span className="resume-go">{t('{done}/{total} · Continue →', { done: lastStats.done, total: lastStats.total })}</span>
+        </a>
       )}
 
-      <footer className="foot">
-        {t(
-          'Practice companion to the Excel Basics, Excel Advanced and Word Basics digital trainings. Not affiliated with Microsoft; Excel and Word are trademarks of Microsoft Corporation.',
-        )}
-      </footer>
+      <section ref={coursesRef} className="apps" aria-label={t('Courses')}>
+        {APPS.map((app) => {
+          const list = courses.filter((c) => c.app === app.id);
+          return (
+            <div key={app.id} className={`app-group theme-${app.id}`}>
+              <h2 className="app-head">
+                <AppIcon app={app.id} />
+                {app.name}{' '}
+                <span>{t(list.length === 1 ? '1 course' : '{n} courses', { n: list.length })}</span>
+              </h2>
+              <div className="courses">
+                {list.map((c, i) => {
+                  const after = i > 0 ? list[i - 1] : undefined;
+                  const finished = c.total > 0 && c.done === c.total;
+                  return (
+                    <a key={c.id} className={`card course-card ${finished ? 'finished' : ''}`} href={`#/${c.id}`}>
+                      <div className="card-top">
+                        <span className="level">{t(c.level)}</span>
+                        {after && <span className="after">{t('After {course}', { course: t(after.title) })}</span>}
+                      </div>
+                      <div className="course-main">
+                        <div>
+                          <h3>{t(c.title)}</h3>
+                          <p>{t(c.blurb)}</p>
+                        </div>
+                        <Ring done={c.done} total={c.total} label={t('{done}/{total} tasks done', { done: c.done, total: c.total })} />
+                      </div>
+                      <div className="card-foot">
+                        <span className="meta">
+                          {t('{n} modules', { n: c.modules.length })} · {duration(c.minutes, t)} · {t('{n} tasks', { n: c.total })}
+                        </span>
+                        <span className="card-status">{finished ? t('Complete ✓') : c.done ? t('Continue course →') : t('Open course →')}</span>
+                      </div>
+                    </a>
+                  );
+                })}
+              </div>
+            </div>
+          );
+        })}
+      </section>
+
+      <section className="how-strip" aria-label={t('How it works')}>
+        <h2>{t('How it works')}</h2>
+        <ol className="how">
+          <li>
+            <strong>{t('Learn')}</strong>
+            <span>{t('Short notes from the course, beside the practice')}</span>
+          </li>
+          <li>
+            <strong>{t('Practise')}</strong>
+            <span>{t('Real keyboard shortcuts, ribbons and dialogs')}</span>
+          </li>
+          <li>
+            <strong>{t('Check')}</strong>
+            <span>{t('Instant feedback, hints when you’re stuck')}</span>
+          </li>
+        </ol>
+      </section>
+
+      <section className="panel">
+        <div className="panel-col">
+          <h2>{t('Your progress')}</h2>
+          <p className="big-stat">
+            {allDone}
+            <span>{t('/{n} tasks done', { n: allTasks })}</span>
+          </p>
+          <ul className="per-course">
+            {courses.map((c) => (
+              <li key={c.id} className={`theme-${c.app}`}>
+                <span className="pc-name">{t(c.title)}</span>
+                {bar(c.done, c.total)}
+                <span className="pc-num">
+                  {c.done}/{c.total}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </div>
+        <div className="panel-col">
+          <h2>{t('Save or move your progress')}</h2>
+          <p>
+            {t('Progress is saved in this browser only. Export it to continue on another computer, or to send to your trainer. Clearing browser data removes it.')}
+          </p>
+          <label className="field">
+            <span>{t('Your name (added to exported progress)')}</span>
+            <input value={progress.learner} onChange={(e) => setLearner(e.target.value)} placeholder={t('e.g. Kasun Perera')} />
+          </label>
+          <div className="row">
+            <button className="btn" onClick={() => exportProgress(progress)}>
+              {t('Export progress')}
+            </button>
+            <button className="ghost" onClick={() => fileRef.current?.click()}>
+              {t('Import progress…')}
+            </button>
+            <input
+              ref={fileRef}
+              type="file"
+              accept="application/json,.json"
+              hidden
+              onChange={(e) => {
+                const f = e.target.files?.[0];
+                if (f) void onImport(f);
+                e.target.value = '';
+              }}
+            />
+          </div>
+          {note && <p className="note">{note}</p>}
+        </div>
+      </section>
+
+      {footer}
     </div>
   );
 }

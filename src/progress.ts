@@ -17,6 +17,8 @@ export interface Progress {
   version: 1;
   learner: string;
   tasks: Record<string, TaskProgress>;
+  /** The module opened most recently, for "Continue where you left off". */
+  last?: string;
   updatedAt: string;
 }
 
@@ -68,7 +70,10 @@ export function useProgress() {
 
   const replace = useCallback((p: Progress) => setProgress(p), []);
 
-  return { progress, update, setLearner, replace };
+  /** Remember the module just opened. */
+  const visit = useCallback((id: string) => setProgress((p) => (p.last === id ? p : { ...p, last: id })), []);
+
+  return { progress, update, setLearner, replace, visit };
 }
 
 export function exportProgress(p: Progress) {
@@ -77,7 +82,7 @@ export function exportProgress(p: Progress) {
   const a = document.createElement('a');
   const who = p.learner.trim().replace(/[^\w-]+/g, '-') || 'learner';
   a.href = url;
-  a.download = `excel-practice-progress-${who}.json`;
+  a.download = `knowvia-progress-${who}.json`;
   a.click();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
@@ -86,7 +91,7 @@ export function exportProgress(p: Progress) {
 export function mergeProgress(cur: Progress, incoming: unknown): Progress {
   const p = incoming as Partial<Progress>;
   if (!p || p.app !== 'excel-practice-lab' || typeof p.tasks !== 'object')
-    throw new Error('This file is not an Excel Practice Lab progress file.');
+    throw new Error('This file is not a Knowvia progress file.');
   const tasks = { ...cur.tasks };
   for (const [k, t] of Object.entries(p.tasks ?? {})) {
     const mine = tasks[k];
@@ -97,7 +102,7 @@ export function mergeProgress(cur: Progress, incoming: unknown): Progress {
       checks: Math.max(mine?.checks ?? 0, t.checks ?? 0),
     };
   }
-  return { ...cur, learner: cur.learner || p.learner || '', tasks, updatedAt: new Date().toISOString() };
+  return { ...cur, learner: cur.learner || p.learner || '', last: cur.last ?? p.last, tasks, updatedAt: new Date().toISOString() };
 }
 
 /* ------------------------------------------------ saved practice workbooks */

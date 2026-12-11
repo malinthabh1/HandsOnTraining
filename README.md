@@ -1,4 +1,4 @@
-# Excel Practice Lab
+# Knowvia (Excel Practice Lab)
 
 Hands-on practice for the **Excel Basics**, **Excel Advanced** and **Word Basics** digital trainings.
 Learners work in a spreadsheet grid or a Word-style document in the browser; every task checks itself

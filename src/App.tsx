@@ -23,7 +23,7 @@ function useRoute() {
 
 export default function App() {
   const route = useRoute();
-  const { progress, update, setLearner, replace } = useProgress();
+  const { progress, update, setLearner, replace, visit } = useProgress();
   const mod = moduleById(route);
   const course = COURSES.find((c) => c.id === route);
   const lang = useLang();
@@ -32,15 +32,19 @@ export default function App() {
     const tr = (en: string) => (lang === 'si' ? (UI_SI[en] ?? en) : en);
     const m = mod && localize(mod, lang);
     document.title = m?.available
-      ? fill(tr(m.course === 'advanced' ? 'Advanced {n}: {title} · Excel Practice Lab' : m.course === 'word' ? 'Word {n}: {title} · Excel Practice Lab' : 'Module {n}: {title} · Excel Practice Lab'), { n: m.num, title: m.title })
+      ? fill(tr(m.course === 'advanced' ? 'Advanced {n}: {title} · Knowvia' : m.course === 'word' ? 'Word {n}: {title} · Knowvia' : 'Module {n}: {title} · Knowvia'), { n: m.num, title: m.title })
       : course
-        ? `${tr(course.title)} · ${tr('Excel Practice Lab')}`
-        : tr('Excel Practice Lab');
+        ? `${tr(course.title)} · Knowvia`
+        : `Knowvia · ${tr('Hands-on practice for Microsoft Office')}`;
   }, [mod, course, lang]);
 
   useEffect(() => {
     window.scrollTo(0, 0);
   }, [mod, course]);
+
+  useEffect(() => {
+    if (mod?.available) visit(mod.id);
+  }, [mod, visit]);
 
   // On the home and course pages, fetch the module page (and its editor) in the background.
   useEffect(() => {

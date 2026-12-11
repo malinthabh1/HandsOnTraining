@@ -1,6 +1,6 @@
 import { lazy, Suspense, useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import { loadGrid, loadWordEditor } from '../chunks';
-import { courseOf, nextModule, numLabel } from '../course';
+import { appOf, COURSES, courseOf, nextModule, numLabel } from '../course';
 import { makeCtx, type AnyModule, type Task } from '../course/types';
 import type { Workbook } from '../engine/types';
 import type { GridEvent } from '../grid/events';
@@ -171,10 +171,10 @@ export default function ModulePage({ mod: modEn, progress, update }: Props) {
   const sheetOf = useMemo(() => new Set((sheets ?? []).map((s) => s.name)), [sheets]);
 
   return (
-    <div className="mod">
+    <div className={`mod theme-${appOf(mod)}`}>
       <header className="topbar">
         <a className="back" href={`#/${courseOf(mod)}`}>
-          {t('← All modules')}
+          {t('← {course}', { course: t(COURSES.find((c) => c.id === courseOf(mod))?.title ?? '') })}
         </a>
         <div className="mod-title">
           <span className="mod-num">{t(numLabel(mod), { n: mod.num })}</span> {mod.title}

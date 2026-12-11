@@ -4,7 +4,6 @@ export const UI_SI: Record<string, string> = {
   Language: 'භාෂාව',
 
   // Home
-  'Excel Basics Practice Lab': 'Excel මූලික පුහුණු විද්‍යාගාරය',
   Learn: 'ඉගෙන ගන්න',
   Practise: 'පුහුණු වන්න',
   Check: 'පරීක්ෂා කරන්න',
@@ -28,7 +27,6 @@ export const UI_SI: Record<string, string> = {
   'That file could not be read.': 'එම ගොනුව කියවිය නොහැකි විය.',
 
   // Module page
-  '← All modules': '← සියලු පාඩම්',
   'Module {n}': 'පාඩම {n}',
   '{done} of {total} tasks done': 'tasks {total} න් {done} ක් නිම කළා',
   '{done}/{total} tasks': '{done}/{total} tasks',
@@ -54,35 +52,56 @@ export const UI_SI: Record<string, string> = {
   'No more hints': 'තවත් ඉඟි නැත',
   'Hint ({n}/{total})': 'ඉඟිය ({n}/{total})',
   'Module {n} practice – {sheet}': 'පාඩම {n} පුහුණුව – {sheet}',
-  'Module {n}: {title} · Excel Practice Lab': 'පාඩම {n}: {title} · Excel පුහුණු විද්‍යාගාරය',
+  'Module {n}: {title} · Knowvia': 'පාඩම {n}: {title} · Knowvia',
   // Two courses
-  'Excel Practice Lab': 'Excel පුහුණු විද්‍යාගාරය',
   'Excel Basics': 'Excel මූලික',
   'Excel Advanced': 'Excel උසස්',
   'Seven modules: from moving around the grid to a finished report.': 'පාඩම් හතක්: grid එක වටා යාමේ සිට සම්පූර්ණ වාර්තාවක් දක්වා.',
   'Six modules: structured data, dynamic arrays, PivotTables, dashboards and automation.': 'පාඩම් හයක්: ව්‍යුහගත data, dynamic arrays, PivotTables, dashboards සහ ස්වයංක්‍රීයකරණය.',
   'Advanced {n}': 'උසස් {n}',
   'Advanced {n} practice – {sheet}': 'උසස් {n} පුහුණුව – {sheet}',
-  'Advanced {n}: {title} · Excel Practice Lab': 'උසස් {n}: {title} · Excel පුහුණු විද්‍යාගාරය',
+  'Advanced {n}: {title} · Knowvia': 'උසස් {n}: {title} · Knowvia',
   '← All courses': '← සියලු පාඨමාලා',
   Courses: 'පාඨමාලා',
   '{n} modules': 'පාඩම් {n}',
-  '{total} tasks · Open course →': 'Tasks {total} · පාඨමාලාව විවෘත කරන්න →',
   '{done}/{total} · Open course →': '{done}/{total} · පාඨමාලාව විවෘත කරන්න →',
   // Word Basics
   'Word Basics': 'Word මූලික',
   'Five modules and a final project: typing, styles, tables and pictures, review and sharing.': 'පාඩම් පහක් සහ අවසාන ව්‍යාපෘතියක්: type කිරීම, styles, tables සහ පින්තූර, review සහ බෙදා ගැනීම.',
-  'Hands-on practice for the Excel Basics, Excel Advanced and Word Basics digital trainings. Work in a spreadsheet or a document right in your browser. Every task checks itself and explains what went wrong.':
-    'Excel Basics, Excel Advanced සහ Word Basics ඩිජිටල් පුහුණු සඳහා අතින්ම කරන පුහුණුව. ඔබේ browser එකේම ඇති spreadsheet එකක හෝ document එකක වැඩ කරන්න. සෑම task එකක්ම තමන්ම පරීක්ෂා කර, වැරදුණේ කොතැනද කියා පැහැදිලි කරයි.',
-  'Practice companion to the Excel Basics, Excel Advanced and Word Basics digital trainings. Not affiliated with Microsoft; Excel and Word are trademarks of Microsoft Corporation.':
-    'Excel Basics, Excel Advanced සහ Word Basics ඩිජිටල් පුහුණුවලට සහාය වන පුහුණු මෙවලමකි. Microsoft සමඟ සම්බන්ධයක් නැත; Excel සහ Word යනු Microsoft Corporation හි වෙළඳ ලකුණු වේ.',
   'Short notes from the course, beside the practice': 'පාඨමාලාවේ කෙටි සටහන්, පුහුණුව අසලම',
   'Real keyboard shortcuts, ribbons and dialogs': 'සැබෑ keyboard shortcuts, ribbons සහ dialogs',
   'Word {n}': 'Word {n}',
   'Word {n} practice': 'Word {n} පුහුණුව',
-  'Word {n}: {title} · Excel Practice Lab': 'Word {n}: {title} · Excel පුහුණු විද්‍යාගාරය',
+  'Word {n}: {title} · Knowvia': 'Word {n}: {title} · Knowvia',
   'Reset document': 'Document එක නැවත සකසන්න',
   'Reset the practice document for this module? Your ticked tasks stay ticked.': 'මේ පාඩමේ පුහුණු document එක නැවත සකසන්නද? ඔබ tick කළ tasks එලෙසම පවතී.',
   'About {n} minutes. Tasks tick themselves off as you work.': 'මිනිත්තු {n} ක් පමණ. ඔබ වැඩ කරන විට tasks තමන්වම tick වේ.',
   'Loading the practice…': 'පුහුණුව load වෙමින්…',
+
+  // Knowvia home and course pages
+  'Hands-on practice for Microsoft Office': 'Microsoft Office සඳහා අතින්ම කරන පුහුණුව',
+  'Practise Office skills by doing them.': 'Office කුසලතා, කරමින්ම පුහුණු වන්න.',
+  'Hands-on Excel and Word practice in your browser, with real ribbons, keyboard shortcuts and dialogs. Every task checks itself and explains what went wrong.':
+    'සැබෑ ribbons, keyboard shortcuts සහ dialogs සමඟ, ඔබේ browser එකේම Excel සහ Word පුහුණුව. සෑම task එකක්ම තමන්ම පරීක්ෂා කර, වැරදුණේ කොතැනද කියා පැහැදිලි කරයි.',
+  'Continue: {module} →': 'දිගටම කරන්න: {module} →',
+  'Start with {course} →': '{course} වලින් අරඹන්න →',
+  'See all courses': 'සියලු පාඨමාලා බලන්න',
+  'Continue where you left off': 'නතර කළ තැනින් දිගටම',
+  '1 course': 'පාඨමාලා 1',
+  '{n} courses': 'පාඨමාලා {n}',
+  Beginner: 'ආරම්භක',
+  Intermediate: 'මධ්‍යම',
+  'After {course}': '{course} ට පසු',
+  '{n} tasks': 'Tasks {n}',
+  '{done}/{total} tasks done': 'Tasks {done}/{total} නිම කළා',
+  'Open course →': 'පාඨමාලාව විවෘත කරන්න →',
+  'Continue course →': 'පාඨමාලාව දිගටම කරන්න →',
+  '~{h} h': '~පැය {h}',
+  '~{h} h {m} min': '~පැය {h} විනාඩි {m}',
+  'How it works': 'මෙය ක්‍රියා කරන ආකාරය',
+  Breadcrumb: 'මාර්ගය',
+  '← {course}': '← {course}',
+  'This file is not a Knowvia progress file.': 'මෙය Knowvia ප්‍රගති ගොනුවක් නොවේ.',
+  'Knowvia is a practice companion to the Excel Basics, Excel Advanced and Word Basics digital trainings. Not affiliated with Microsoft; Excel and Word are trademarks of Microsoft Corporation.':
+    'Knowvia යනු Excel Basics, Excel Advanced සහ Word Basics ඩිජිටල් පුහුණුවලට සහාය වන පුහුණු මෙවලමකි. Microsoft සමඟ සම්බන්ධයක් නැත; Excel සහ Word යනු Microsoft Corporation හි වෙළඳ ලකුණු වේ.',
 };
