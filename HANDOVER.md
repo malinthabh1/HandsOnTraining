@@ -1,0 +1,140 @@
+# Knowvia: handover notes for Claude Code
+
+Read this first, then `README.md`. It records what the code doesn't tell you:
+how the owner likes to work, the house rules, and where things stand.
+
+## The project
+
+- **Knowvia** is an Office practice web app. Learners do real tasks in a browser copy of
+  Excel, Word or PowerPoint; every task checks itself and explains what's wrong.
+  It's in English and Sinhala.
+- **Live:** https://knowvia.cc (Vercel, auto-deploys on every push to `main`).
+- **Repo:** `malinthabh1/HandsOnTraining` (public). This app lives in `excel-practice-lab/`.
+- **Stack:** Vite 8, React 19, TypeScript, Vitest (node environment, no DOM). Hash routes (`#/p3`).
+  No backend: everything is saved in localStorage.
+
+### Courses
+
+| Course | Route | Module ids | Editor |
+|---|---|---|---|
+| Excel Basics | `#/basics` | `m1`–`m7` | grid (`src/grid`) |
+| Excel Advanced | `#/advanced` | `a1`–`a6` | grid |
+| Word Basics | `#/word` | `w1`–`w6` | `src/word/WordEditor.tsx` |
+| PowerPoint Basics | `#/ppt` | `p1`–`p6` | `src/ppt/PptEditor.tsx` |
+
+## State at handover (11 Dec 2026)
+
+- `main` is in sync with `origin/main`. The latest commit is `ad5c5f9 Add the PowerPoint Basics course`.
+- Type-check is clean, all 210 tests pass, and `npm run build` works.
+- PowerPoint Basics was the latest work. It was checked in the browser: slide size, layouts,
+  the title placeholder, Slide Show keys (next, jump to slide, Esc), table insert and cell
+  paste, Sinhala, and the home page. **Not clicked through by hand:** the animation, comment,
+  Speaker Coach and print tasks. The model tests (`src/course/ppt.course.test.ts`) cover them.
+
+### Known gaps / possible next steps
+
+- `README.md` still lists only Excel and Word. Add PowerPoint Basics (`#/ppt`, `src/ppt`).
+- The main bundle is ~820 kB (the Vite warns about chunk size). The editors are already lazy;
+  the course data and the Sinhala translations are not.
+- In the browser preview pane, keyboard Ctrl+V can't read the clipboard. To test a paste,
+  dispatch a `ClipboardEvent('paste')` with a `DataTransfer`. This is a limit of the pane;
+  the app itself is fine.
+- `src/ppt/PptEditor.tsx` ends with `export { variantOf };`, which is harmless and unused.
+
+## How the owner works (follow these)
+
+- **The owner pushes.** Commit locally, then give `git push` instructions; never push yourself.
+- End every commit message with:
+  `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`
+- **Don't run Prettier** on repo files. It reformats everything. Make edits that keep the
+  existing style.
+- **Line endings are mixed** (some files CRLF, some LF). Keep each file's own ending; when
+  editing by script, read and write with `newline=''` in Python.
+- Brand colour: navy (`.theme-knowvia`). App themes: `.theme-excel` (green), `.theme-word`
+  (blue), `.theme-ppt` (#c43e1c orange). No "Coming soon" cards on the home page.
+- Plain, short UI text. Sinhala keeps English Office terms (Ribbon, Slide Show, table,
+  click…) as learners see them in the real apps.
+
+## Commands
+
+```bash
+cd excel-practice-lab
+npm install
+npm run dev -- --port 5179 --strictPort   # or preview_start name "excel-lab" (../.claude/launch.json)
+npx tsc -b --noEmit
+npx vitest run
+npm run build
+```
+
+### Checking in the browser
+
+- Use the in-app browser with `preview_start` `{name: "excel-lab"}`. It runs at localhost:5179.
+  Set a 1440×880 viewport; the editors are cramped in a narrow pane.
+- **The owner's own progress lives in that browser's localStorage.** Before testing, back up
+  `localStorage` (keys `epl:progress:v1`, `epl:lang`, `epl:wb:<module>:v<n>`) and restore it
+  exactly afterwards.
+- `window.confirm` is auto-cancelled in the pane. For "Reset presentation/document", stub
+  `window.confirm = () => true` first.
+
+## Architecture in one page
+
+- `src/course/index.ts`: `COURSES`, `COURSE` (all modules), `courseOf`, `appOf`,
+  `numLabel` ("PowerPoint {n}"…). `src/course/types.ts`: module, task, quiz and check types,
+  plus `quizCheck`.
+- **A module** (`ppt2.ts` etc.) has `id, app, course, title, tagline, minutes, learn[]`
+  (title, body, keys, table, tip), `tasks[]` (id, title, steps, hints, success, `check(ctx)`,
+  optional `quiz`) and `build()`, which returns the fresh practice file.
+- **Practice data and checks** are kept per app: `advData.ts`, `wordData.ts`, `pptData.ts`.
+  `pptData.buildDeck(stage)` builds the rough deck at different stages of finish. The
+  misspellings (tagret, acheived, breakdwon) are deliberate.
+- `src/pages/ModulePage.tsx` picks the editor by `mod.app` (grid, Word or PPT), builds the
+  check context (`makeCtx` / `makeWordCtx` / `makePptCtx`) and runs the checks on each change.
+- Editors log events (`{type:'cmd', name, detail}`, and for PPT also `{type:'show', …}`).
+  Checks read the model plus that log; for example, `checkTheme` needs both a theme other
+  than Office and a `variant` command.
+- `src/chunks.ts`: lazy loaders, with a prefetch per app.
+
+### PowerPoint editor (`src/ppt`)
+
+- `model.ts`: `Deck` → `Slide` → `Obj` (title/subtitle/body placeholders, text, pic, icon,
+  shape, table, smart). Positions are in % of the slide. `withLayout` moves placeholders to
+  the new layout; new empty placeholders go on top so a click reaches them.
+- `SlideView.tsx`: renders a slide at a base size of W×540 pt (W 960 for 16:9, 720 for 4:3)
+  and scales it with CSS transform. It's used by the stage, thumbnails, the sorter and the show.
+- `text.ts`: contentEditable ⇄ paragraphs (`parasHtml` / `parasFrom`). It reuses Word's run code.
+- `PptRibbon.tsx`: tabs and contextual tabs, which call `run(cmd, arg)`. The command names
+  must be unique: `size` is font size and `slideSize` is the slide shape. Mixing the two
+  up was a real bug.
+- `PptEditor.tsx` (~1,500 lines) is the editor: stage, drag/resize, tables (cell selection,
+  TSV paste), Format Painter, spelling, comments, notes, views, dialogs.
+  `SlideShow.tsx` is the full-screen show and the coach.
+- It reuses Word's Save As, Rename, Versions, Share, Comments, Editor and Accessibility
+  dialogs and panes from `src/word`.
+- Absolute overlays (`.pp-ring`) cover objects. Anything clickable inside an object needs
+  `position: relative` to sit above the ring (`.pp-txt` and `.pp-table` have it).
+
+## Translation rules (enforced by `src/i18n/i18n.test.ts`)
+
+- `src/i18n/course.ts` has `COURSE_SI` with one overlay per module id (`src/i18n/si/p1.ts`…).
+  Every module in `COURSE` must have one.
+- An overlay must match the English **exactly in shape**:
+  - the same number of learn sections, `body` lines, `keys`, table head columns and rows,
+    and the same tip presence
+  - per task: title, success, and the same counts of steps, hints and quiz options
+- Backtick `` `code` `` and `[[key]]` tokens must be identical to the English.
+- Check messages: `msgs` per module (`PPT_MSGS` in `si/ppt-msgs.ts`). Dynamic messages use
+  `{0}` templates, which are compiled to regex, and the most specific one wins.
+  Editor status messages go in `msg-si.ts` (`PPT_EDITOR_MSGS`).
+- UI strings go in `src/i18n/ui-si.ts`, keyed by the exact English. **If you change English
+  text in a `t('…')` call, change its key there too.**
+- The test checks that each module's fresh-file check message actually translates.
+
+## Adding a new course (the pattern used for Word and PowerPoint)
+
+1. Data and checks in `src/course/<app>Data.ts`; modules in `<app>1–6.ts`; a Learner-style
+   test in `<app>.course.test.ts`.
+2. Register in `src/course/index.ts` (`COURSES`, `CourseId`, `AppId`, `APPS`, `courseOf`,
+   `numLabel`, `appOf`).
+3. Editor under `src/<app>/`, a lazy loader in `src/chunks.ts`, a branch in `ModulePage.tsx`,
+   the title in `App.tsx`, an icon in `Home.tsx`, a theme in `styles.css`.
+4. Sinhala overlays, messages and UI strings; then tsc, tests, build and a browser check.
