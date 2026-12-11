@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect, useMemo, useReducer, useRef, useState } from 'react';
-import { loadGrid, loadWordEditor } from '../chunks';
+import { loadGrid, loadPptEditor, loadWordEditor } from '../chunks';
 import { appOf, COURSES, courseOf, nextModule, numLabel } from '../course';
 import { makeCtx, type AnyModule, type Task } from '../course/types';
 import type { Workbook } from '../engine/types';
@@ -11,9 +11,12 @@ import { clearWorkbook, loadWorkbook, saveWorkbook, taskKey, type Progress, type
 import { Keys, Rich } from '../ui/Rich';
 import { makeWordCtx, type WordEvent } from '../word/ctx';
 import type { WordDoc } from '../word/model';
+import { makePptCtx, type PptEvent } from '../ppt/ctx';
+import type { Deck } from '../ppt/model';
 
 const Grid = lazy(loadGrid);
 const WordEditor = lazy(loadWordEditor);
+const PptEditor = lazy(loadPptEditor);
 
 interface Props {
   mod: AnyModule;
@@ -30,9 +33,9 @@ interface Feedback {
 const MAX_UNDO = 100;
 const MAX_LOG = 400;
 
-/** The practice file of a module: a workbook (Excel) or a document (Word). */
-type Data = Workbook | WordDoc;
-type AnyEvent = GridEvent | WordEvent;
+/** The practice file of a module: a workbook (Excel), a document (Word) or a presentation (PowerPoint). */
+type Data = Workbook | WordDoc | Deck;
+type AnyEvent = GridEvent | WordEvent | PptEvent;
 
 export default function ModulePage({ mod: modEn, progress, update }: Props) {
   const lang = useLang();
@@ -40,6 +43,9 @@ export default function ModulePage({ mod: modEn, progress, update }: Props) {
   const tr = t;
   const mod = localize(modEn, lang);
   const isWord = mod.app === 'word';
+  const isPpt = mod.app === 'ppt';
+  /** Word and PowerPoint practise in one file, with no sheets to pick. */
+  const isDoc = isWord || isPpt;
   const [wb, setWb] = useState<Data>(() => loadWorkbook<Data>(mod.id, mod.version) ?? mod.build());
   const wbRef = useRef(wb);
   wbRef.current = wb;
@@ -49,7 +55,7 @@ export default function ModulePage({ mod: modEn, progress, update }: Props) {
   const [log, setLog] = useState<AnyEvent[]>([]);
   const tasks = mod.tasks as Task<unknown>[];
   const ctxOf = (d: Data, l: AnyEvent[], a: Record<string, number>): unknown =>
-    isWord ? makeWordCtx(d as WordDoc, l as WordEvent[], a) : makeCtx(d as Workbook, l as GridEvent[], a);
+    isPpt ? makePptCtx(d as Deck, l as PptEvent[], a) : isWord ? makeWordCtx(d as WordDoc, l as WordEvent[], a) : makeCtx(d as Workbook, l as GridEvent[], a);
   const isDone = (t: Task<unknown>) => !!progress.tasks[taskKey(mod.id, t.id)]?.done;
   const [taskId, setTaskId] = useState(() => (tasks.find((t) => !isDone(t)) ?? tasks[0]).id);
   const [feedback, setFeedback] = useState<Feedback | null>(null);
@@ -124,7 +130,7 @@ export default function ModulePage({ mod: modEn, progress, update }: Props) {
   function pickTask(t: Task<unknown>) {
     setTaskId(t.id);
     setFeedback(null);
-    if (isWord) return;
+    if (isDoc) return;
     const cur = wbRef.current as Workbook;
     const idx = cur.sheets.findIndex((s) => s.name === t.sheet);
     if (idx >= 0 && idx !== cur.active) onChange({ ...cur, active: idx }, false);
@@ -156,7 +162,7 @@ export default function ModulePage({ mod: modEn, progress, update }: Props) {
   }
 
   function reset() {
-    if (!confirm(t(isWord ? 'Reset the practice document for this module? Your ticked tasks stay ticked.' : 'Reset the practice sheets for this module? Your ticked tasks stay ticked.'))) return;
+    if (!confirm(t(isPpt ? 'Reset the practice presentation for this module? Your ticked tasks stay ticked.' : isWord ? 'Reset the practice document for this module? Your ticked tasks stay ticked.' : 'Reset the practice sheets for this module? Your ticked tasks stay ticked.'))) return;
     clearWorkbook(mod.id, mod.version);
     const fresh = mod.build();
     undoStack.current = [];
@@ -167,7 +173,7 @@ export default function ModulePage({ mod: modEn, progress, update }: Props) {
     setWb(fresh);
   }
 
-  const sheets = isWord ? null : (wb as Workbook).sheets;
+  const sheets = isDoc ? null : (wb as Workbook).sheets;
   const sheetOf = useMemo(() => new Set((sheets ?? []).map((s) => s.name)), [sheets]);
 
   return (
@@ -187,7 +193,7 @@ export default function ModulePage({ mod: modEn, progress, update }: Props) {
         </div>
         <LangSwitch />
         <button className="ghost" onClick={reset}>
-          {t(isWord ? 'Reset document' : 'Reset sheets')}
+          {t(isPpt ? 'Reset presentation' : isWord ? 'Reset document' : 'Reset sheets')}
         </button>
       </header>
 
@@ -259,9 +265,21 @@ export default function ModulePage({ mod: modEn, progress, update }: Props) {
           )}
         </aside>
 
-        <main className={`practice ${isWord ? 'practice-word' : ''}`}>
+        <main className={`practice ${isDoc ? 'practice-word' : ''}`}>
           <Suspense fallback={<div className="page-loading" role="status">{t('Loading the practice…')}</div>}>
-          {isWord ? (
+          {isPpt ? (
+            <PptEditor
+              deck={wb as Deck}
+              onChange={onChange}
+              onEvent={onEvent}
+              onUndo={undo}
+              onRedo={redo}
+              canUndo={undoStack.current.length > 0}
+              canRedo={redoStack.current.length > 0}
+              ribbonHost={ribbonHost}
+              title={t('PowerPoint {n} practice', { n: mod.num })}
+            />
+          ) : isWord ? (
             <WordEditor
               doc={wb as WordDoc}
               onChange={onChange}
@@ -291,7 +309,7 @@ export default function ModulePage({ mod: modEn, progress, update }: Props) {
 
         <aside className="tasks" aria-label={t('Practice tasks')}>
           <h2>{t('Practice tasks')}</h2>
-          <p className="tasks-sub">{t(isWord ? 'About {n} minutes. Tasks tick themselves off as you work.' : 'About {n} minutes. Pick a task to open its sheet.', { n: mod.minutes })}</p>
+          <p className="tasks-sub">{t(isDoc ? 'About {n} minutes. Tasks tick themselves off as you work.' : 'About {n} minutes. Pick a task to open its sheet.', { n: mod.minutes })}</p>
           {allDone && (
             <div className="complete">
               <strong>{t('Module complete!')}</strong>

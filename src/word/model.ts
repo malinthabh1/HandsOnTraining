@@ -369,6 +369,10 @@ export const MISSPELLINGS: Record<string, string> = {
   occured: 'occurred',
   untill: 'until',
   machiene: 'machine',
+  // The PowerPoint deck's mistakes
+  tagret: 'target',
+  breakdwon: 'breakdown',
+  perfomance: 'performance',
 };
 
 export function spellingIssues(doc: WordDoc): { word: string; fix: string }[] {

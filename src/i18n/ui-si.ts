@@ -78,11 +78,20 @@ export const UI_SI: Record<string, string> = {
   'About {n} minutes. Tasks tick themselves off as you work.': 'මිනිත්තු {n} ක් පමණ. ඔබ වැඩ කරන විට tasks තමන්වම tick වේ.',
   'Loading the practice…': 'පුහුණුව load වෙමින්…',
 
+  // PowerPoint Basics
+  'PowerPoint Basics': 'PowerPoint මූලික',
+  'Five modules and a final project: slides and layouts, design and visuals, animation, presenting and sharing.': 'පාඩම් පහක් සහ අවසාන ව්‍යාපෘතියක්: slides සහ layouts, design සහ visuals, animation, ඉදිරිපත් කිරීම සහ බෙදා ගැනීම.',
+  'PowerPoint {n}': 'PowerPoint {n}',
+  'PowerPoint {n} practice': 'PowerPoint {n} පුහුණුව',
+  'PowerPoint {n}: {title} · Knowvia': 'PowerPoint {n}: {title} · Knowvia',
+  'Reset presentation': 'Presentation එක නැවත සකසන්න',
+  'Reset the practice presentation for this module? Your ticked tasks stay ticked.': 'මේ පාඩමේ පුහුණු presentation එක නැවත සකසන්නද? ඔබ tick කළ tasks එලෙසම පවතී.',
+
   // Knowvia home and course pages
   'Hands-on practice for Microsoft Office': 'Microsoft Office සඳහා අතින්ම කරන පුහුණුව',
   'Practise Office skills by doing them.': 'Office කුසලතා, කරමින්ම පුහුණු වන්න.',
-  'Hands-on Excel and Word practice in your browser, with real ribbons, keyboard shortcuts and dialogs. Every task checks itself and explains what went wrong.':
-    'සැබෑ ribbons, keyboard shortcuts සහ dialogs සමඟ, ඔබේ browser එකේම Excel සහ Word පුහුණුව. සෑම task එකක්ම තමන්ම පරීක්ෂා කර, වැරදුණේ කොතැනද කියා පැහැදිලි කරයි.',
+  'Hands-on Excel, Word and PowerPoint practice in your browser, with real ribbons, keyboard shortcuts and dialogs. Every task checks itself and explains what went wrong.':
+    'සැබෑ ribbons, keyboard shortcuts සහ dialogs සමඟ, ඔබේ browser එකේම Excel, Word සහ PowerPoint පුහුණුව. සෑම task එකක්ම තමන්ම පරීක්ෂා කර, වැරදුණේ කොතැනද කියා පැහැදිලි කරයි.',
   'Continue: {module} →': 'දිගටම කරන්න: {module} →',
   'Start with {course} →': '{course} වලින් අරඹන්න →',
   'See all courses': 'සියලු පාඨමාලා බලන්න',
@@ -102,6 +111,6 @@ export const UI_SI: Record<string, string> = {
   Breadcrumb: 'මාර්ගය',
   '← {course}': '← {course}',
   'This file is not a Knowvia progress file.': 'මෙය Knowvia ප්‍රගති ගොනුවක් නොවේ.',
-  'Knowvia is a practice companion to the Excel Basics, Excel Advanced and Word Basics digital trainings. Not affiliated with Microsoft; Excel and Word are trademarks of Microsoft Corporation.':
-    'Knowvia යනු Excel Basics, Excel Advanced සහ Word Basics ඩිජිටල් පුහුණුවලට සහාය වන පුහුණු මෙවලමකි. Microsoft සමඟ සම්බන්ධයක් නැත; Excel සහ Word යනු Microsoft Corporation හි වෙළඳ ලකුණු වේ.',
+  'Knowvia is a practice companion to the Excel, Word and PowerPoint digital trainings. Not affiliated with Microsoft; Excel, Word and PowerPoint are trademarks of Microsoft Corporation.':
+    'Knowvia යනු Excel, Word සහ PowerPoint ඩිජිටල් පුහුණුවලට සහාය වන පුහුණු මෙවලමකි. Microsoft සමඟ සම්බන්ධයක් නැත; Excel, Word සහ PowerPoint යනු Microsoft Corporation හි වෙළඳ ලකුණු වේ.',
 };

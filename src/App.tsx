@@ -32,7 +32,7 @@ export default function App() {
     const tr = (en: string) => (lang === 'si' ? (UI_SI[en] ?? en) : en);
     const m = mod && localize(mod, lang);
     document.title = m?.available
-      ? fill(tr(m.course === 'advanced' ? 'Advanced {n}: {title} · Knowvia' : m.course === 'word' ? 'Word {n}: {title} · Knowvia' : 'Module {n}: {title} · Knowvia'), { n: m.num, title: m.title })
+      ? fill(tr(m.course === 'advanced' ? 'Advanced {n}: {title} · Knowvia' : m.course === 'word' ? 'Word {n}: {title} · Knowvia' : m.course === 'ppt' ? 'PowerPoint {n}: {title} · Knowvia' : 'Module {n}: {title} · Knowvia'), { n: m.num, title: m.title })
       : course
         ? `${tr(course.title)} · Knowvia`
         : `Knowvia · ${tr('Hands-on practice for Microsoft Office')}`;

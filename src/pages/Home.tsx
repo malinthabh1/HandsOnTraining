@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { APPS, COURSES, courseOf, moduleById, numLabel, type AppId, type CourseId } from '../course';
+import { APPS, appOf, COURSES, courseOf, moduleById, numLabel, type AppId, type CourseId } from '../course';
 import { localize } from '../i18n/course';
 import LangSwitch from '../i18n/LangSwitch';
 import { useLang, useT } from '../i18n/lang';
@@ -23,13 +23,15 @@ export function Logo() {
   );
 }
 
-/** A plain icon per app: a grid for Excel, lines of text for Word. */
+/** A plain icon per app: a grid for Excel, lines of text for Word, a screen for PowerPoint. */
 export function AppIcon({ app }: { app: AppId }) {
   return (
     <svg className={`app-icon app-${app}`} viewBox="0 0 24 24" aria-hidden>
       <rect x="1" y="1" width="22" height="22" rx="6" />
       {app === 'excel' ? (
         <path d="M6 9h12M6 13h12M6 17h12M10.5 6v13M6 6h12v13H6z" />
+      ) : app === 'ppt' ? (
+        <path d="M5.5 7h13v9h-13zM12 16v3M9 19h6M10.5 9.5l3 2-3 2z" />
       ) : (
         <path d="M6 7h12M6 10.5h12M6 14h12M6 17.5h7" />
       )}
@@ -118,7 +120,7 @@ export default function Home({ progress, setLearner, replace, course }: Props) {
 
   const footer = (
     <footer className="foot">
-      {t('Knowvia is a practice companion to the Excel Basics, Excel Advanced and Word Basics digital trainings. Not affiliated with Microsoft; Excel and Word are trademarks of Microsoft Corporation.')}
+      {t('Knowvia is a practice companion to the Excel, Word and PowerPoint digital trainings. Not affiliated with Microsoft; Excel, Word and PowerPoint are trademarks of Microsoft Corporation.')}
     </footer>
   );
 
@@ -199,7 +201,7 @@ export default function Home({ progress, setLearner, replace, course }: Props) {
         <div className="hero-text">
           <h1>{t('Practise Office skills by doing them.')}</h1>
           <p className="lede">
-            {t('Hands-on Excel and Word practice in your browser, with real ribbons, keyboard shortcuts and dialogs. Every task checks itself and explains what went wrong.')}
+            {t('Hands-on Excel, Word and PowerPoint practice in your browser, with real ribbons, keyboard shortcuts and dialogs. Every task checks itself and explains what went wrong.')}
           </p>
           <div className="row hero-cta">
             {last ? (
@@ -239,8 +241,8 @@ export default function Home({ progress, setLearner, replace, course }: Props) {
       </header>
 
       {last && lastStats && lastStats.done > 0 && lastStats.done < lastStats.total && (
-        <a className={`resume theme-${courseOf(last) === 'word' ? 'word' : 'excel'}`} href={`#/${last.id}`}>
-          <AppIcon app={courseOf(last) === 'word' ? 'word' : 'excel'} />
+        <a className={`resume theme-${appOf(last)}`} href={`#/${last.id}`}>
+          <AppIcon app={appOf(last)} />
           <div className="resume-text">
             <span className="resume-label">{t('Continue where you left off')}</span>
             <strong>

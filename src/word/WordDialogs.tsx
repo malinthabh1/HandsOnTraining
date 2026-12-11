@@ -170,7 +170,7 @@ export function PrintDialog({
   );
 }
 
-export function WShareDialog({ name, onClose, onShare }: { name: string; onClose: () => void; onShare: (to: string, perm: 'view' | 'edit', how: 'people' | 'link') => void }) {
+export function WShareDialog({ name, onClose, onShare, app = 'Word' }: { name: string; onClose: () => void; onShare: (to: string, perm: 'view' | 'edit', how: 'people' | 'link') => void; app?: string }) {
   const [to, setTo] = useState('');
   const [perm, setPerm] = useState<'view' | 'edit'>('edit');
   const [done, setDone] = useState<string | null>(null);
@@ -182,7 +182,7 @@ export function WShareDialog({ name, onClose, onShare }: { name: string; onClose
       onSubmit={() => {
         if (!to.trim()) return setDone('Type a name first, like "Partner".');
         onShare(to.trim(), perm, 'people');
-        setDone(`Practice only: nothing was sent. In Word, ${to.trim()} would get a link they ${perm === 'view' ? 'can view but not change' : 'can edit'}.`);
+        setDone(`Practice only: nothing was sent. In ${app}, ${to.trim()} would get a link they ${perm === 'view' ? 'can view but not change' : 'can edit'}.`);
       }}
       footer={
         <button
@@ -190,7 +190,7 @@ export function WShareDialog({ name, onClose, onShare }: { name: string; onClose
           className="ghost"
           onClick={() => {
             onShare('link', perm, 'link');
-            setDone(`Practice only: no link was made. In Word, Copy link gives a ${perm === 'view' ? 'view-only' : 'can-edit'} link.`);
+            setDone(`Practice only: no link was made. In ${app}, Copy link gives a ${perm === 'view' ? 'view-only' : 'can-edit'} link.`);
           }}
         >
           Copy link
@@ -257,7 +257,7 @@ export function PicturesDialog({ kind, onClose, onInsert }: { kind: 'stock' | 'i
   );
 }
 
-export function SaveAsDialog({ name, cloud, onClose, onSave }: { name: string; cloud: boolean; onClose: () => void; onSave: (name: string, where: 'onedrive' | 'device') => void }) {
+export function SaveAsDialog({ name, cloud, onClose, onSave, ext = '.docx', example = 'Line Output Report – Nov 2026' }: { name: string; cloud: boolean; onClose: () => void; onSave: (name: string, where: 'onedrive' | 'device') => void; ext?: string; example?: string }) {
   const [n, setN] = useState(name);
   const [where, setWhere] = useState<'onedrive' | 'device'>(cloud ? 'onedrive' : 'onedrive');
   const [note, setNote] = useState<string | null>(null);
@@ -267,7 +267,7 @@ export function SaveAsDialog({ name, cloud, onClose, onSave }: { name: string; c
       onClose={onClose}
       okLabel="Save"
       onSubmit={() => {
-        const v = n.trim().replace(/\.docx$/i, '');
+        const v = n.trim().replace(/\.(docx|pptx)$/i, '');
         if (!v) return setNote('Give the file a name.');
         if (/[\\/:*?"<>|]/.test(v)) return setNote('File names can’t contain \\ / : * ? " < > |');
         onSave(v, where);
@@ -278,7 +278,7 @@ export function SaveAsDialog({ name, cloud, onClose, onSave }: { name: string; c
         <label htmlFor="sa-name">File name:</label>
         <div className="wd-ext">
           <input id="sa-name" value={n} onChange={(e) => setN(e.target.value)} />
-          <span>.docx</span>
+          <span>{ext}</span>
         </div>
         <span>Save to:</span>
         <div className="wd-where">
@@ -290,7 +290,7 @@ export function SaveAsDialog({ name, cloud, onClose, onSave }: { name: string; c
           </label>
         </div>
       </div>
-      <p className="dlg-note practice">Practice: the file stays in this browser. A good name says what and when — e.g. “Line Output Report – Nov 2026”.</p>
+      <p className="dlg-note practice">Practice: the file stays in this browser. A good name says what and when — e.g. “{example}”.</p>
       {note && <p className="dlg-note warn">{note}</p>}
     </Modal>
   );
@@ -304,7 +304,7 @@ export function RenameDialog({ name, onClose, onSave }: { name: string; onClose:
       onClose={onClose}
       okLabel="Rename"
       onSubmit={() => {
-        const v = n.trim().replace(/\.docx$/i, '');
+        const v = n.trim().replace(/\.(docx|pptx)$/i, '');
         if (!v) return;
         onSave(v);
         onClose();

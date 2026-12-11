@@ -6,6 +6,8 @@ import type { Cell, CellStyle, Rng, Sheet, Value, Workbook } from '../engine/typ
 import type { GridEvent } from '../grid/events';
 import type { WordCtx } from '../word/ctx';
 import type { WordDoc } from '../word/model';
+import type { PptCtx } from '../ppt/ctx';
+import type { Deck } from '../ppt/model';
 
 export interface CheckResult {
   pass: boolean;
@@ -75,7 +77,7 @@ interface ModuleBase<C> {
   /** Bump when the starting workbook or document changes, so saved copies of the old one are discarded. */
   version: number;
   /** Which course the module belongs to (Basics when left out). */
-  course?: 'advanced' | 'word';
+  course?: 'advanced' | 'word' | 'ppt';
   learn: LearnSection[];
   tasks: Task<C>[];
 }
@@ -93,7 +95,14 @@ export interface WordModule extends ModuleBase<WordCtx> {
   build(): WordDoc;
 }
 
-export type AnyModule = CourseModule | WordModule;
+/** A PowerPoint module: practice in the slide editor. */
+export interface PptModule extends ModuleBase<PptCtx> {
+  app: 'ppt';
+  course: 'ppt';
+  build(): Deck;
+}
+
+export type AnyModule = CourseModule | WordModule | PptModule;
 
 /* ---------------------------------------------------------------- helpers */
 

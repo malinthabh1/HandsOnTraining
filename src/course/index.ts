@@ -11,7 +11,13 @@ import module4 from './module4';
 import module5 from './module5';
 import module6 from './module6';
 import module7 from './module7';
-import type { AnyModule, CourseModule, WordModule } from './types';
+import ppt1 from './ppt1';
+import ppt2 from './ppt2';
+import ppt3 from './ppt3';
+import ppt4 from './ppt4';
+import ppt5 from './ppt5';
+import ppt6 from './ppt6';
+import type { AnyModule, CourseModule, PptModule, WordModule } from './types';
 import word1 from './word1';
 import word2 from './word2';
 import word3 from './word3';
@@ -22,17 +28,19 @@ import word6 from './word6';
 export const BASICS: CourseModule[] = [module1, module2, module3, module4, module5, module6, module7];
 export const ADVANCED: CourseModule[] = [adv1, adv2, adv3, adv4, adv5, adv6];
 export const WORD: WordModule[] = [word1, word2, word3, word4, word5, word6];
-export const COURSE: AnyModule[] = [...BASICS, ...ADVANCED, ...WORD];
+export const PPT: PptModule[] = [ppt1, ppt2, ppt3, ppt4, ppt5, ppt6];
+export const COURSE: AnyModule[] = [...BASICS, ...ADVANCED, ...WORD, ...PPT];
 
-export type CourseId = 'basics' | 'advanced' | 'word';
+export type CourseId = 'basics' | 'advanced' | 'word' | 'ppt';
 
 /** The courses, each with its own page (#/basics, #/advanced, #/word) under the common home page. */
 /** The Office app a course practises: sets its colour and icon. */
-export type AppId = 'excel' | 'word';
+export type AppId = 'excel' | 'word' | 'ppt';
 
 export const APPS: { id: AppId; name: string }[] = [
   { id: 'excel', name: 'Excel' },
   { id: 'word', name: 'Word' },
+  { id: 'ppt', name: 'PowerPoint' },
 ];
 
 export const COURSES: { id: CourseId; app: AppId; level: 'Beginner' | 'Intermediate'; title: string; blurb: string; mark: string; modules: AnyModule[] }[] = [
@@ -55,17 +63,26 @@ export const COURSES: { id: CourseId; app: AppId; level: 'Beginner' | 'Intermedi
     mark: '¶',
     modules: WORD,
   },
+  {
+    id: 'ppt',
+    app: 'ppt',
+    level: 'Beginner',
+    title: 'PowerPoint Basics',
+    blurb: 'Five modules and a final project: slides and layouts, design and visuals, animation, presenting and sharing.',
+    mark: '▶',
+    modules: PPT,
+  },
 ];
 
-export const courseOf = (m: AnyModule): CourseId => (m.course === 'advanced' ? 'advanced' : m.course === 'word' ? 'word' : 'basics');
+export const courseOf = (m: AnyModule): CourseId => (m.course === 'advanced' ? 'advanced' : m.course === 'word' ? 'word' : m.course === 'ppt' ? 'ppt' : 'basics');
 
 export const moduleById = (id: string) => COURSE.find((m) => m.id === id);
 
 /** The module after this one in the same course. */
 export const nextModule = (m: AnyModule) => COURSE.find((x) => x.course === m.course && x.num === m.num + 1);
 
-/** UI label template for a module's number: "Module {n}" in Basics, "Advanced {n}" in Advanced, "Word {n}" in Word. */
-export const numLabel = (m: AnyModule) => (m.course === 'advanced' ? 'Advanced {n}' : m.course === 'word' ? 'Word {n}' : 'Module {n}');
+/** UI label template for a module's number: "Module {n}" in Basics, "Advanced {n}" in Advanced, "Word {n}", "PowerPoint {n}". */
+export const numLabel = (m: AnyModule) => (m.course === 'advanced' ? 'Advanced {n}' : m.course === 'word' ? 'Word {n}' : m.course === 'ppt' ? 'PowerPoint {n}' : 'Module {n}');
 
 /** The app (Excel or Word) a module belongs to. */
-export const appOf = (m: AnyModule): AppId => (m.course === 'word' ? 'word' : 'excel');
+export const appOf = (m: AnyModule): AppId => (m.course === 'word' ? 'word' : m.course === 'ppt' ? 'ppt' : 'excel');

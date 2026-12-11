@@ -1,7 +1,7 @@
 /**
  * Sinhala for the course content. Each module's English stays in src/course; the overlays in
  * ./si mirror it (lessons in order, tasks by id). Anything missing falls back to English.
- * Excel's and Word's own command and button names stay in English, as students will see them in the apps.
+ * Excel's, Word's and PowerPoint's own command and button names stay in English, as students will see them in the apps.
  */
 import type { AnyModule, LearnSection, Task } from '../course/types';
 import { translateMsg, type Lang } from './lang';
@@ -25,6 +25,12 @@ import w3 from './si/w3';
 import w4 from './si/w4';
 import w5 from './si/w5';
 import w6 from './si/w6';
+import p1 from './si/p1';
+import p2 from './si/p2';
+import p3 from './si/p3';
+import p4 from './si/p4';
+import p5 from './si/p5';
+import p6 from './si/p6';
 
 export interface LearnSi {
   title?: string;
@@ -52,7 +58,7 @@ export interface ModuleSi {
   msgs?: Record<string, string>;
 }
 
-export const COURSE_SI: Record<string, ModuleSi> = { m1, m2, m3, m4, m5, m6, m7, a1, a2, a3, a4, a5, a6, w1, w2, w3, w4, w5, w6 };
+export const COURSE_SI: Record<string, ModuleSi> = { m1, m2, m3, m4, m5, m6, m7, a1, a2, a3, a4, a5, a6, w1, w2, w3, w4, w5, w6, p1, p2, p3, p4, p5, p6 };
 
 const each = <T>(en: T[], si: (T | undefined)[] | undefined): T[] => en.map((x, i) => si?.[i] ?? x);
 
