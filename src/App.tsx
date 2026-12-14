@@ -1,4 +1,5 @@
 import { lazy, Suspense, useEffect, useState } from 'react';
+import { Analytics } from '@vercel/analytics/react';
 import { loadModulePage, prefetchFor } from './chunks';
 import { COURSES, moduleById } from './course';
 import { localize } from './i18n/course';
@@ -53,11 +54,19 @@ export default function App() {
 
   if (mod?.available)
     return (
-      <Suspense fallback={<Loading text={lang === 'si' ? UI_SI['Loading the practice…'] : 'Loading the practice…'} />}>
-        <ModulePage key={mod.id} mod={mod} progress={progress} update={update} />
-      </Suspense>
+      <>
+        <Suspense fallback={<Loading text={lang === 'si' ? UI_SI['Loading the practice…'] : 'Loading the practice…'} />}>
+          <ModulePage key={mod.id} mod={mod} progress={progress} update={update} />
+        </Suspense>
+        <Analytics />
+      </>
     );
-  return <Home key={course?.id ?? 'home'} progress={progress} setLearner={setLearner} replace={replace} course={course?.id} />;
+  return (
+    <>
+      <Home key={course?.id ?? 'home'} progress={progress} setLearner={setLearner} replace={replace} course={course?.id} />
+      <Analytics />
+    </>
+  );
 }
 
 function Loading({ text }: { text: string }) {
