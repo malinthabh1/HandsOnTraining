@@ -23,13 +23,15 @@ export function Logo() {
   );
 }
 
-/** A plain icon per app: a grid for Excel, lines of text for Word, a screen for PowerPoint. */
+/** A plain icon per app: a grid for Excel, lines of text for Word, a screen for PowerPoint, bars for Power BI. */
 export function AppIcon({ app }: { app: AppId }) {
   return (
     <svg className={`app-icon app-${app}`} viewBox="0 0 24 24" aria-hidden>
       <rect x="1" y="1" width="22" height="22" rx="6" />
       {app === 'excel' ? (
         <path d="M6 9h12M6 13h12M6 17h12M10.5 6v13M6 6h12v13H6z" />
+      ) : app === 'pbi' ? (
+        <path d="M7.5 18V12M12 18V6.5M16.5 18v-8.5" />
       ) : app === 'ppt' ? (
         <path d="M5.5 7h13v9h-13zM12 16v3M9 19h6M10.5 9.5l3 2-3 2z" />
       ) : (
@@ -120,7 +122,7 @@ export default function Home({ progress, setLearner, replace, course }: Props) {
 
   const footer = (
     <footer className="foot">
-      {t('Knowvia is a practice companion to the Excel, Word and PowerPoint digital trainings. Not affiliated with Microsoft; Excel, Word and PowerPoint are trademarks of Microsoft Corporation.')}
+      {t('Knowvia is a practice companion to the Excel, Word, PowerPoint and Power BI digital trainings. Not affiliated with Microsoft; Excel, Word, PowerPoint and Power BI are trademarks of Microsoft Corporation.')}
     </footer>
   );
 
@@ -201,7 +203,7 @@ export default function Home({ progress, setLearner, replace, course }: Props) {
         <div className="hero-text">
           <h1>{t('Practise Office skills by doing them.')}</h1>
           <p className="lede">
-            {t('Hands-on Excel, Word and PowerPoint practice in your browser, with real ribbons, keyboard shortcuts and dialogs. Every task checks itself and explains what went wrong.')}
+            {t('Hands-on Excel, Word, PowerPoint and Power BI practice in your browser, with real ribbons, keyboard shortcuts and dialogs. Every task checks itself and explains what went wrong.')}
           </p>
           <div className="row hero-cta">
             {last ? (

@@ -7,6 +7,7 @@ export const loadModulePage = () => import('./pages/ModulePage');
 export const loadGrid = () => import('./grid/Grid');
 export const loadWordEditor = () => import('./word/WordEditor');
 export const loadPptEditor = () => import('./ppt/PptEditor');
+export const loadPbiEditor = () => import('./pbi/PbiEditor');
 
 function idle(fn: () => void) {
   if (typeof window.requestIdleCallback === 'function') window.requestIdleCallback(fn, { timeout: 4000 });
@@ -20,6 +21,7 @@ export function prefetchFor(course: string | undefined) {
     quiet(loadModulePage());
     if (course === 'word') quiet(loadWordEditor());
     else if (course === 'ppt') quiet(loadPptEditor());
+    else if (course === 'pbi') quiet(loadPbiEditor());
     else if (course === 'basics' || course === 'advanced') quiet(loadGrid());
   });
 }

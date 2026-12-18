@@ -8,6 +8,8 @@ import type { WordCtx } from '../word/ctx';
 import type { WordDoc } from '../word/model';
 import type { PptCtx } from '../ppt/ctx';
 import type { Deck } from '../ppt/model';
+import type { PbiCtx } from '../pbi/ctx';
+import type { Pbix } from '../pbi/model';
 
 export interface CheckResult {
   pass: boolean;
@@ -77,7 +79,7 @@ interface ModuleBase<C> {
   /** Bump when the starting workbook or document changes, so saved copies of the old one are discarded. */
   version: number;
   /** Which course the module belongs to (Basics when left out). */
-  course?: 'advanced' | 'word' | 'ppt';
+  course?: 'advanced' | 'word' | 'ppt' | 'pbi';
   learn: LearnSection[];
   tasks: Task<C>[];
 }
@@ -102,7 +104,14 @@ export interface PptModule extends ModuleBase<PptCtx> {
   build(): Deck;
 }
 
-export type AnyModule = CourseModule | WordModule | PptModule;
+/** A Power BI module: practice in Power BI Desktop and the service. */
+export interface PbiModule extends ModuleBase<PbiCtx> {
+  app: 'pbi';
+  course: 'pbi';
+  build(): Pbix;
+}
+
+export type AnyModule = CourseModule | WordModule | PptModule | PbiModule;
 
 /* ---------------------------------------------------------------- helpers */
 

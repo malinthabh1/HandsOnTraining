@@ -6,7 +6,7 @@ how the owner likes to work, the house rules, and where things stand.
 ## The project
 
 - **Knowvia** is an Office practice web app. Learners do real tasks in a browser copy of
-  Excel, Word or PowerPoint; every task checks itself and explains what's wrong.
+  Excel, Word, PowerPoint or Power BI; every task checks itself and explains what's wrong.
   It's in English and Sinhala.
 - **Live:** https://knowvia.cc (Vercel, auto-deploys on every push to `main`).
 - **Repo:** `malinthabh1/HandsOnTraining` (public). This app lives in `excel-practice-lab/`.
@@ -21,6 +21,7 @@ how the owner likes to work, the house rules, and where things stand.
 | Excel Advanced | `#/advanced` | `a1`–`a6` | grid |
 | Word Basics | `#/word` | `w1`–`w6` | `src/word/WordEditor.tsx` |
 | PowerPoint Basics | `#/ppt` | `p1`–`p6` | `src/ppt/PptEditor.tsx` |
+| Power BI Basics | `#/pbi` | `b1`–`b7` | `src/pbi/PbiEditor.tsx` |
 
 ## State at handover (11 Dec 2026)
 
@@ -33,7 +34,7 @@ how the owner likes to work, the house rules, and where things stand.
 
 ### Known gaps / possible next steps
 
-- `README.md` still lists only Excel and Word. Add PowerPoint Basics (`#/ppt`, `src/ppt`).
+- Power BI Basics (`b1`–`b7`) was added after this handover. See "Power BI practice" below.
 - The main bundle is ~820 kB (the Vite warns about chunk size). The editors are already lazy;
   the course data and the Sinhala translations are not.
 - In the browser preview pane, keyboard Ctrl+V can't read the clipboard. To test a paste,
@@ -112,6 +113,21 @@ npm run build
   dialogs and panes from `src/word`.
 - Absolute overlays (`.pp-ring`) cover objects. Anything clickable inside an object needs
   `position: relative` to sit above the ring (`.pp-txt` and `.pp-table` have it).
+
+### Power BI practice (`src/pbi`)
+
+- `model.ts`: the `Pbix` file (queries with applied steps, tables, measures, relationships,
+  roles, pages and visuals, save/publish/service state). `runSteps` replays Power Query steps.
+- `dax.ts`: a small DAX engine (SUM, SUMX, RELATED, CALCULATE, ALL, DIVIDE, TOTALYTD/MTD,
+  SAMEPERIODLASTYEAR, CALENDAR, ADDCOLUMNS…) with filter context. Checks use `measureValue`.
+- `PbiEditor.tsx` is the Desktop shell; `PbiQuery.tsx` the Power Query Editor;
+  `PbiReport.tsx` the canvas; `Visual.tsx` draws visuals; `PbiService.tsx` the service.
+- `src/course/pbiData.ts` holds the November 2026 garment-factory data, `buildPbix(stage)`
+  ('raw', 'clean', 'model', 'measures', 'report') and the shared checks.
+- Time intelligence: the Date table runs to 2027, so YTD is blank with no filter. Checks
+  evaluate it under Month = Nov 2026 (`scope` in `MeasureSpec`).
+- Sinhala: `si/b1.ts`–`b7.ts`, check messages in `si/pbi-msgs.ts` (`PBI_MSGS`), editor
+  toasts in `PBI_EDITOR_MSGS` (merged into `msg-si.ts`).
 
 ## Translation rules (enforced by `src/i18n/i18n.test.ts`)
 

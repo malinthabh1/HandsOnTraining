@@ -1,5 +1,6 @@
 import { WORD_EDITOR_MSGS } from './si/word-msgs';
 import { PPT_EDITOR_MSGS } from './si/ppt-msgs';
+import { PBI_EDITOR_MSGS } from './si/pbi-msgs';
 
 /**
  * Sinhala for messages shared by all modules: quiz feedback and the grid's tips in the status bar.
@@ -109,4 +110,5 @@ export const MSG_SI: Record<string, string> = {
   'Name "{0}" now refers to {1}. Use it in formulas, e.g. ={2}*2.': '"{0}" නම දැන් {1} වෙත යොමු වේ. එය formulas වල භාවිත කරන්න, උදා: ={2}*2.',
   ...WORD_EDITOR_MSGS,
   ...PPT_EDITOR_MSGS,
+  ...PBI_EDITOR_MSGS,
 };

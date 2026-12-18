@@ -133,6 +133,11 @@ kbd {
   --brand-dark: #9a2f13;
   --brand-tint: #fcebe5;
 }
+.theme-pbi {
+  --brand: #8a6700;
+  --brand-dark: #6b5000;
+  --brand-tint: #fff6d6;
+}
 
 /* ------------------------------------------------------------------ home */
 
@@ -2604,6 +2609,9 @@ input.wide {
 }
 .app-ppt {
   --brand: #c43e1c;
+}
+.app-pbi {
+  --brand: #8a6700;
 }
 
 /* Hero */
