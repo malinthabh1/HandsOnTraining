@@ -18,13 +18,20 @@ import pbi4 from './pbi4';
 import pbi5 from './pbi5';
 import pbi6 from './pbi6';
 import pbi7 from './pbi7';
+import pa1 from './pa1';
+import pa2 from './pa2';
+import pa3 from './pa3';
+import pa4 from './pa4';
+import pa5 from './pa5';
+import pa6 from './pa6';
+import pa7 from './pa7';
 import ppt1 from './ppt1';
 import ppt2 from './ppt2';
 import ppt3 from './ppt3';
 import ppt4 from './ppt4';
 import ppt5 from './ppt5';
 import ppt6 from './ppt6';
-import type { AnyModule, CourseModule, PbiModule, PptModule, WordModule } from './types';
+import type { AnyModule, CourseModule, PaModule, PbiModule, PptModule, WordModule } from './types';
 import word1 from './word1';
 import word2 from './word2';
 import word3 from './word3';
@@ -37,19 +44,21 @@ export const ADVANCED: CourseModule[] = [adv1, adv2, adv3, adv4, adv5, adv6];
 export const WORD: WordModule[] = [word1, word2, word3, word4, word5, word6];
 export const PPT: PptModule[] = [ppt1, ppt2, ppt3, ppt4, ppt5, ppt6];
 export const PBI: PbiModule[] = [pbi1, pbi2, pbi3, pbi4, pbi5, pbi6, pbi7];
-export const COURSE: AnyModule[] = [...BASICS, ...ADVANCED, ...WORD, ...PPT, ...PBI];
+export const PA: PaModule[] = [pa1, pa2, pa3, pa4, pa5, pa6, pa7];
+export const COURSE: AnyModule[] = [...BASICS, ...ADVANCED, ...WORD, ...PPT, ...PBI, ...PA];
 
-export type CourseId = 'basics' | 'advanced' | 'word' | 'ppt' | 'pbi';
+export type CourseId = 'basics' | 'advanced' | 'word' | 'ppt' | 'pbi' | 'pa';
 
 /** The courses, each with its own page (#/basics, #/advanced, #/word) under the common home page. */
 /** The Office app a course practises: sets its colour and icon. */
-export type AppId = 'excel' | 'word' | 'ppt' | 'pbi';
+export type AppId = 'excel' | 'word' | 'ppt' | 'pbi' | 'pa';
 
 export const APPS: { id: AppId; name: string }[] = [
   { id: 'excel', name: 'Excel' },
   { id: 'word', name: 'Word' },
   { id: 'ppt', name: 'PowerPoint' },
   { id: 'pbi', name: 'Power BI' },
+  { id: 'pa', name: 'Power Apps' },
 ];
 
 export const COURSES: { id: CourseId; app: AppId; level: 'Beginner' | 'Intermediate'; title: string; blurb: string; mark: string; modules: AnyModule[] }[] = [
@@ -90,9 +99,18 @@ export const COURSES: { id: CourseId; app: AppId; level: 'Beginner' | 'Intermedi
     mark: 'Σ',
     modules: PBI,
   },
+  {
+    id: 'pa',
+    app: 'pa',
+    level: 'Beginner',
+    title: 'Power Apps Basics',
+    blurb: 'Six modules and a final project: a SharePoint list, screens and controls, Power Fx, testing, publishing and sharing.',
+    mark: 'fx',
+    modules: PA,
+  },
 ];
 
-export const courseOf = (m: AnyModule): CourseId => (m.course === 'advanced' ? 'advanced' : m.course === 'word' ? 'word' : m.course === 'ppt' ? 'ppt' : m.course === 'pbi' ? 'pbi' : 'basics');
+export const courseOf = (m: AnyModule): CourseId => (m.course === 'advanced' ? 'advanced' : m.course === 'word' ? 'word' : m.course === 'ppt' ? 'ppt' : m.course === 'pbi' ? 'pbi' : m.course === 'pa' ? 'pa' : 'basics');
 
 export const moduleById = (id: string) => COURSE.find((m) => m.id === id);
 
@@ -100,7 +118,7 @@ export const moduleById = (id: string) => COURSE.find((m) => m.id === id);
 export const nextModule = (m: AnyModule) => COURSE.find((x) => x.course === m.course && x.num === m.num + 1);
 
 /** UI label template for a module's number: "Module {n}" in Basics, "Advanced {n}" in Advanced, "Word {n}", "PowerPoint {n}". */
-export const numLabel = (m: AnyModule) => (m.course === 'advanced' ? 'Advanced {n}' : m.course === 'word' ? 'Word {n}' : m.course === 'ppt' ? 'PowerPoint {n}' : m.course === 'pbi' ? 'Power BI {n}' : 'Module {n}');
+export const numLabel = (m: AnyModule) => (m.course === 'advanced' ? 'Advanced {n}' : m.course === 'word' ? 'Word {n}' : m.course === 'ppt' ? 'PowerPoint {n}' : m.course === 'pbi' ? 'Power BI {n}' : m.course === 'pa' ? 'Power Apps {n}' : 'Module {n}');
 
-/** The app (Excel, Word, PowerPoint or Power BI) a module belongs to. */
-export const appOf = (m: AnyModule): AppId => (m.course === 'word' ? 'word' : m.course === 'ppt' ? 'ppt' : m.course === 'pbi' ? 'pbi' : 'excel');
+/** The app (Excel, Word, PowerPoint, Power BI or Power Apps) a module belongs to. */
+export const appOf = (m: AnyModule): AppId => (m.course === 'word' ? 'word' : m.course === 'ppt' ? 'ppt' : m.course === 'pbi' ? 'pbi' : m.course === 'pa' ? 'pa' : 'excel');

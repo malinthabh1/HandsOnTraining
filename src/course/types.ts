@@ -10,6 +10,8 @@ import type { PptCtx } from '../ppt/ctx';
 import type { Deck } from '../ppt/model';
 import type { PbiCtx } from '../pbi/ctx';
 import type { Pbix } from '../pbi/model';
+import type { PaCtx } from '../pa/ctx';
+import type { PaApp } from '../pa/model';
 
 export interface CheckResult {
   pass: boolean;
@@ -79,7 +81,7 @@ interface ModuleBase<C> {
   /** Bump when the starting workbook or document changes, so saved copies of the old one are discarded. */
   version: number;
   /** Which course the module belongs to (Basics when left out). */
-  course?: 'advanced' | 'word' | 'ppt' | 'pbi';
+  course?: 'advanced' | 'word' | 'ppt' | 'pbi' | 'pa';
   learn: LearnSection[];
   tasks: Task<C>[];
 }
@@ -111,7 +113,14 @@ export interface PbiModule extends ModuleBase<PbiCtx> {
   build(): Pbix;
 }
 
-export type AnyModule = CourseModule | WordModule | PptModule | PbiModule;
+/** A Power Apps module: practice in Power Apps Studio and SharePoint. */
+export interface PaModule extends ModuleBase<PaCtx> {
+  app: 'pa';
+  course: 'pa';
+  build(): PaApp;
+}
+
+export type AnyModule = CourseModule | WordModule | PptModule | PbiModule | PaModule;
 
 /* ---------------------------------------------------------------- helpers */
 

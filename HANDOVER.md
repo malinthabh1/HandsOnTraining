@@ -6,7 +6,7 @@ how the owner likes to work, the house rules, and where things stand.
 ## The project
 
 - **Knowvia** is an Office practice web app. Learners do real tasks in a browser copy of
-  Excel, Word, PowerPoint or Power BI; every task checks itself and explains what's wrong.
+  Excel, Word, PowerPoint, Power BI or Power Apps; every task checks itself and explains what's wrong.
   It's in English and Sinhala.
 - **Live:** https://knowvia.cc (Vercel, auto-deploys on every push to `main`).
 - **Repo:** `malinthabh1/HandsOnTraining` (public). This app lives in `excel-practice-lab/`.
@@ -22,6 +22,7 @@ how the owner likes to work, the house rules, and where things stand.
 | Word Basics | `#/word` | `w1`–`w6` | `src/word/WordEditor.tsx` |
 | PowerPoint Basics | `#/ppt` | `p1`–`p6` | `src/ppt/PptEditor.tsx` |
 | Power BI Basics | `#/pbi` | `b1`–`b7` | `src/pbi/PbiEditor.tsx` |
+| Power Apps Basics | `#/pa` | `c1`–`c7` | `src/pa/PaEditor.tsx` |
 
 ## State at handover (11 Dec 2026)
 
@@ -35,6 +36,7 @@ how the owner likes to work, the house rules, and where things stand.
 ### Known gaps / possible next steps
 
 - Power BI Basics (`b1`–`b7`) was added after this handover. See "Power BI practice" below.
+- Power Apps Basics (`c1`–`c7`) was added after that. See "Power Apps practice" below.
 - The main bundle is ~820 kB (the Vite warns about chunk size). The editors are already lazy;
   the course data and the Sinhala translations are not.
 - In the browser preview pane, keyboard Ctrl+V can't read the clipboard. To test a paste,
@@ -128,6 +130,26 @@ npm run build
   evaluate it under Month = Nov 2026 (`scope` in `MeasureSpec`).
 - Sinhala: `si/b1.ts`–`b7.ts`, check messages in `si/pbi-msgs.ts` (`PBI_MSGS`), editor
   toasts in `PBI_EDITOR_MSGS` (merged into `msg-si.ts`).
+
+### Power Apps practice (`src/pa`)
+
+- `model.ts`: the `PaApp` (screens, controls with formula properties, galleries with a
+  template, forms with cards, data sources, OnStart, named formulas, versions, sharing,
+  Teams) and its SharePoint list (columns with display and internal names, items, permissions).
+- `fx.ts`: a small Power Fx engine. `FxRuntime` evaluates formulas (Filter, SortByColumns,
+  LookUp, Patch, SubmitForm, Navigate, UpdateContext, Set, Collect…), tracks delegation
+  (first 500 items, a warning per formula) and type errors; `appIssues` is App checker.
+- `PaEditor.tsx` is Studio (command bar, formula bar, tree view, insert/data/variables panes,
+  canvas, properties pane, App checker, Preview); `PaCanvas.tsx` draws a screen;
+  `PaDialogs.tsx` holds Add data, Save, Publish, versions, Share, Teams and Settings;
+  `PaSharePoint.tsx` is the list (add/edit/delete columns, list permissions).
+- `src/course/paData.ts` holds the Gemba walk list (2,140 findings; the newest open ones,
+  IDs 2133–2140, sit past the 500-item limit), `buildApp(stage)` ('fromData', 'list',
+  'blank', 'screens', 'built', 'messy') and the shared checks. `Try` plays the app in a
+  runtime (type in an input, pick a drop-down value, tap a control) so checks test behaviour.
+- Tests: `src/course/pa.course.test.ts` solves every module the way a learner would.
+- Sinhala: `si/c1.ts`–`c7.ts`, check and Power Fx messages in `si/pa-msgs.ts` (`PA_MSGS`),
+  editor toasts in `PA_EDITOR_MSGS` (merged into `msg-si.ts`).
 
 ## Translation rules (enforced by `src/i18n/i18n.test.ts`)
 

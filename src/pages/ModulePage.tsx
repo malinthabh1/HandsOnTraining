@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect, useMemo, useReducer, useRef, useState } from 'react';
-import { loadGrid, loadPbiEditor, loadPptEditor, loadWordEditor } from '../chunks';
+import { loadGrid, loadPaEditor, loadPbiEditor, loadPptEditor, loadWordEditor } from '../chunks';
 import { appOf, COURSES, courseOf, nextModule, numLabel } from '../course';
 import { makeCtx, type AnyModule, type Task } from '../course/types';
 import type { Workbook } from '../engine/types';
@@ -15,11 +15,14 @@ import { makePptCtx, type PptEvent } from '../ppt/ctx';
 import type { Deck } from '../ppt/model';
 import { makePbiCtx, type PbiEvent } from '../pbi/ctx';
 import type { Pbix } from '../pbi/model';
+import { makePaCtx, type PaEvent } from '../pa/ctx';
+import type { PaApp } from '../pa/model';
 
 const Grid = lazy(loadGrid);
 const WordEditor = lazy(loadWordEditor);
 const PptEditor = lazy(loadPptEditor);
 const PbiEditor = lazy(loadPbiEditor);
+const PaEditor = lazy(loadPaEditor);
 
 interface Props {
   mod: AnyModule;
@@ -36,9 +39,9 @@ interface Feedback {
 const MAX_UNDO = 100;
 const MAX_LOG = 400;
 
-/** The practice file of a module: a workbook (Excel), a document (Word), a presentation (PowerPoint) or a report (Power BI). */
-type Data = Workbook | WordDoc | Deck | Pbix;
-type AnyEvent = GridEvent | WordEvent | PptEvent | PbiEvent;
+/** The practice file of a module: a workbook (Excel), a document (Word), a presentation (PowerPoint), a report (Power BI) or an app (Power Apps). */
+type Data = Workbook | WordDoc | Deck | Pbix | PaApp;
+type AnyEvent = GridEvent | WordEvent | PptEvent | PbiEvent | PaEvent;
 
 export default function ModulePage({ mod: modEn, progress, update }: Props) {
   const lang = useLang();
@@ -48,8 +51,9 @@ export default function ModulePage({ mod: modEn, progress, update }: Props) {
   const isWord = mod.app === 'word';
   const isPpt = mod.app === 'ppt';
   const isPbi = mod.app === 'pbi';
+  const isPa = mod.app === 'pa';
   /** Word and PowerPoint practise in one file, with no sheets to pick. */
-  const isDoc = isWord || isPpt || isPbi;
+  const isDoc = isWord || isPpt || isPbi || isPa;
   const [wb, setWb] = useState<Data>(() => loadWorkbook<Data>(mod.id, mod.version) ?? mod.build());
   const wbRef = useRef(wb);
   wbRef.current = wb;
@@ -59,7 +63,7 @@ export default function ModulePage({ mod: modEn, progress, update }: Props) {
   const [log, setLog] = useState<AnyEvent[]>([]);
   const tasks = mod.tasks as Task<unknown>[];
   const ctxOf = (d: Data, l: AnyEvent[], a: Record<string, number>): unknown =>
-    isPbi ? makePbiCtx(d as Pbix, l as PbiEvent[], a) : isPpt ? makePptCtx(d as Deck, l as PptEvent[], a) : isWord ? makeWordCtx(d as WordDoc, l as WordEvent[], a) : makeCtx(d as Workbook, l as GridEvent[], a);
+    isPa ? makePaCtx(d as PaApp, l as PaEvent[], a) : isPbi ? makePbiCtx(d as Pbix, l as PbiEvent[], a) : isPpt ? makePptCtx(d as Deck, l as PptEvent[], a) : isWord ? makeWordCtx(d as WordDoc, l as WordEvent[], a) : makeCtx(d as Workbook, l as GridEvent[], a);
   const isDone = (t: Task<unknown>) => !!progress.tasks[taskKey(mod.id, t.id)]?.done;
   const [taskId, setTaskId] = useState(() => (tasks.find((t) => !isDone(t)) ?? tasks[0]).id);
   const [feedback, setFeedback] = useState<Feedback | null>(null);
@@ -166,7 +170,7 @@ export default function ModulePage({ mod: modEn, progress, update }: Props) {
   }
 
   function reset() {
-    if (!confirm(t(isPbi ? 'Reset the practice report for this module? Your ticked tasks stay ticked.' : isPpt ? 'Reset the practice presentation for this module? Your ticked tasks stay ticked.' : isWord ? 'Reset the practice document for this module? Your ticked tasks stay ticked.' : 'Reset the practice sheets for this module? Your ticked tasks stay ticked.'))) return;
+    if (!confirm(t(isPa ? 'Reset the practice app for this module? Your ticked tasks stay ticked.' : isPbi ? 'Reset the practice report for this module? Your ticked tasks stay ticked.' : isPpt ? 'Reset the practice presentation for this module? Your ticked tasks stay ticked.' : isWord ? 'Reset the practice document for this module? Your ticked tasks stay ticked.' : 'Reset the practice sheets for this module? Your ticked tasks stay ticked.'))) return;
     clearWorkbook(mod.id, mod.version);
     const fresh = mod.build();
     undoStack.current = [];
@@ -197,7 +201,7 @@ export default function ModulePage({ mod: modEn, progress, update }: Props) {
         </div>
         <LangSwitch />
         <button className="ghost" onClick={reset}>
-          {t(isPbi ? 'Reset report' : isPpt ? 'Reset presentation' : isWord ? 'Reset document' : 'Reset sheets')}
+          {t(isPa ? 'Reset app' : isPbi ? 'Reset report' : isPpt ? 'Reset presentation' : isWord ? 'Reset document' : 'Reset sheets')}
         </button>
       </header>
 
@@ -271,7 +275,19 @@ export default function ModulePage({ mod: modEn, progress, update }: Props) {
 
         <main className={`practice ${isDoc ? 'practice-word' : ''}`}>
           <Suspense fallback={<div className="page-loading" role="status">{t('Loading the practice…')}</div>}>
-          {isPbi ? (
+          {isPa ? (
+            <PaEditor
+              app={wb as PaApp}
+              onChange={onChange}
+              onEvent={onEvent}
+              onUndo={undo}
+              onRedo={redo}
+              canUndo={undoStack.current.length > 0}
+              canRedo={redoStack.current.length > 0}
+              ribbonHost={ribbonHost}
+              title={t('Power Apps {n} practice', { n: mod.num })}
+            />
+          ) : isPbi ? (
             <PbiEditor
               pbix={wb as Pbix}
               onChange={onChange}

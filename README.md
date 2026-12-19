@@ -1,8 +1,9 @@
 # Knowvia (Excel Practice Lab)
 
-Hands-on practice for the **Excel Basics**, **Excel Advanced**, **Word Basics**, **PowerPoint Basics** and
-**Power BI Basics** digital trainings. Learners work in a spreadsheet grid, a Word-style document, a slide
-deck or a Power BI Desktop-style report in the browser; every task checks itself
+Hands-on practice for the **Excel Basics**, **Excel Advanced**, **Word Basics**, **PowerPoint Basics**,
+**Power BI Basics** and **Power Apps Basics** digital trainings. Learners work in a spreadsheet grid, a
+Word-style document, a slide deck, a Power BI Desktop-style report or a Power Apps Studio-style app in the
+browser; every task checks itself
 and explains what went wrong. English and Sinhala.
 
 - **Excel Basics** (7 modules): from moving around the grid to a finished report
@@ -10,8 +11,9 @@ and explains what went wrong. English and Sinhala.
 - **Word Basics** (5 modules and a final project): typing, styles, tables and pictures, review and sharing
 - **PowerPoint Basics** (6 modules): slides, layouts, design, animation, presenting and sharing
 - **Power BI Basics** (6 modules and a final project): Power Query, the data model, DAX measures, visuals, publishing and sharing
+- **Power Apps Basics** (6 modules and a final project): a SharePoint list, screens and controls, Power Fx, testing, publishing and sharing
 
-The home page (`#/`) lists the courses; each course has its own page (`#/basics`, `#/advanced`, `#/word`, `#/ppt`, `#/pbi`).
+The home page (`#/`) lists the courses; each course has its own page (`#/basics`, `#/advanced`, `#/word`, `#/ppt`, `#/pbi`, `#/pa`).
 
 No backend: progress and practice sheets are saved in the browser (localStorage). Learners can
 export/import a progress file from the home page to move devices or send it to a trainer.
@@ -44,6 +46,7 @@ The app uses hash URLs (`#/m1`), so refreshing any page works on Pages.
 | `src/word` | The Word practice editor: document model, page (contentEditable), ribbon, dialogs and panes (Navigation, Comments, Editor, Accessibility) |
 | `src/ppt` | The PowerPoint practice editor: slides, layouts, ribbon, Slide Show |
 | `src/pbi` | The Power BI practice: Desktop (Report, Table, Model and DAX query views), Power Query Editor, a small DAX engine and a simulated Power BI service |
+| `src/pa` | The Power Apps practice: Studio (tree view, formula bar, canvas, properties, App checker, Preview), a small Power Fx engine and a simulated SharePoint list |
 | `src/course` | Lessons, practice workbooks or documents and task checks, one file per module |
 | `src/i18n` | Sinhala: screen text, shared messages, and one overlay per module in `src/i18n/si` |
 | `src/pages` | Home page, course pages and module page (notes, grid or document, tasks) |
@@ -62,4 +65,8 @@ the document model (`ctx.doc`) and a log of commands, keys and selections (`ctx.
 Power BI modules (`src/course/pbi*.ts`) build a `.pbix`-like file (`buildPbix(stage)` in `pbiData.ts`);
 `check(ctx)` reads its queries, model, measures, pages and service state (`ctx.pbix`) and a command log.
 
-Not affiliated with Microsoft. Excel, Word, PowerPoint and Power BI are trademarks of Microsoft Corporation.
+Power Apps modules (`src/course/pa*.ts`) build a canvas app and its SharePoint list (`buildApp(stage)` in
+`paData.ts`); `check(ctx)` reads the app (`ctx.app`: screens, controls, formulas, versions, sharing) and a
+command log, and can play the app with the `Try` runtime (type, pick, tap) to check what it really does.
+
+Not affiliated with Microsoft. Excel, Word, PowerPoint, Power BI and Power Apps are trademarks of Microsoft Corporation.

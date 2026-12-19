@@ -1,6 +1,7 @@
 import { WORD_EDITOR_MSGS } from './si/word-msgs';
 import { PPT_EDITOR_MSGS } from './si/ppt-msgs';
 import { PBI_EDITOR_MSGS } from './si/pbi-msgs';
+import { PA_EDITOR_MSGS, PA_MSGS } from './si/pa-msgs';
 
 /**
  * Sinhala for messages shared by all modules: quiz feedback and the grid's tips in the status bar.
@@ -111,4 +112,7 @@ export const MSG_SI: Record<string, string> = {
   ...WORD_EDITOR_MSGS,
   ...PPT_EDITOR_MSGS,
   ...PBI_EDITOR_MSGS,
+  ...PA_EDITOR_MSGS,
+  // Power Fx errors and warnings show in the Studio too (formula bar, App checker).
+  ...PA_MSGS,
 };
