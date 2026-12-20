@@ -45,6 +45,12 @@ import c4 from './si/c4';
 import c5 from './si/c5';
 import c6 from './si/c6';
 import c7 from './si/c7';
+import d1 from './si/d1';
+import d2 from './si/d2';
+import d3 from './si/d3';
+import d4 from './si/d4';
+import d5 from './si/d5';
+import d6 from './si/d6';
 
 export interface LearnSi {
   title?: string;
@@ -72,7 +78,7 @@ export interface ModuleSi {
   msgs?: Record<string, string>;
 }
 
-export const COURSE_SI: Record<string, ModuleSi> = { m1, m2, m3, m4, m5, m6, m7, a1, a2, a3, a4, a5, a6, w1, w2, w3, w4, w5, w6, p1, p2, p3, p4, p5, p6, b1, b2, b3, b4, b5, b6, b7, c1, c2, c3, c4, c5, c6, c7 };
+export const COURSE_SI: Record<string, ModuleSi> = { m1, m2, m3, m4, m5, m6, m7, a1, a2, a3, a4, a5, a6, w1, w2, w3, w4, w5, w6, p1, p2, p3, p4, p5, p6, b1, b2, b3, b4, b5, b6, b7, c1, c2, c3, c4, c5, c6, c7, d1, d2, d3, d4, d5, d6 };
 
 const each = <T>(en: T[], si: (T | undefined)[] | undefined): T[] => en.map((x, i) => si?.[i] ?? x);
 

@@ -102,12 +102,24 @@ export const UI_SI: Record<string, string> = {
   'Reset the practice app for this module? Your ticked tasks stay ticked.': 'මේ පාඩමේ පුහුණු app එක නැවත සකසන්නද? ඔබ tick කළ tasks එලෙසම පවතී.',
   'Reset the practice report for this module? Your ticked tasks stay ticked.': 'මේ පාඩමේ පුහුණු report එක නැවත සකසන්නද? ඔබ tick කළ tasks එලෙසම පවතී.',
   'Reset the practice presentation for this module? Your ticked tasks stay ticked.': 'මේ පාඩමේ පුහුණු presentation එක නැවත සකසන්නද? ඔබ tick කළ tasks එලෙසම පවතී.',
+  // Computer Basics
+  'Computer Basics': 'පරිගණක මූලික',
+  'Five modules and a final project: Windows, files and folders, the web, and staying safe online.': 'පාඩම් පහක් සහ අවසාන ව්‍යාපෘතියක්: Windows, files සහ folders, web එක, සහ online ආරක්ෂිතව සිටීම.',
+  'Computer {n}': 'පරිගණක {n}',
+  'Computer {n} practice': 'පරිගණක {n} පුහුණුව',
+  'Computer {n}: {title} · Knowvia': 'පරිගණක {n}: {title} · Knowvia',
+  'Reset computer': 'පරිගණකය නැවත සකසන්න',
+  'Reset the practice computer for this module? Your ticked tasks stay ticked.': 'මේ පාඩමේ පුහුණු පරිගණකය නැවත සකසන්නද? ඔබ tick කළ tasks එලෙසම පවතී.',
+  '⌨ On-screen keyboard': '⌨ තිරයේ keyboard එක',
+  'Holding {keys}: now press the next key.': '{keys} ඔබාගෙන සිටී: දැන් ඊළඟ key එක ඔබන්න.',
+  'Use these keys for shortcuts the browser can’t catch, such as Windows + L: click ⊞, then L. Don’t use the real Windows key: it acts on your real computer.':
+    'Browser එකට අල්ලා ගත නොහැකි shortcuts සඳහා මේ keys භාවිත කරන්න, උදා. Windows + L: ⊞ click කර, ඉන්පසු L. සැබෑ Windows key එක භාවිත නොකරන්න: එය ඔබේ සැබෑ පරිගණකයේ ක්‍රියා කරයි.',
 
   // Knowvia home and course pages
   'Hands-on practice for Microsoft Office': 'Microsoft Office සඳහා අතින්ම කරන පුහුණුව',
   'Practise Office skills by doing them.': 'Office කුසලතා, කරමින්ම පුහුණු වන්න.',
-  'Hands-on Excel, Word, PowerPoint, Power BI and Power Apps practice in your browser, with real ribbons, keyboard shortcuts and dialogs. Every task checks itself and explains what went wrong.':
-    'සැබෑ ribbons, keyboard shortcuts සහ dialogs සමඟ, ඔබේ browser එකේම Excel, Word, PowerPoint, Power BI සහ Power Apps පුහුණුව. සෑම task එකක්ම තමන්ම පරීක්ෂා කර, වැරදුණේ කොතැනද කියා පැහැදිලි කරයි.',
+  'Hands-on Windows, Excel, Word, PowerPoint, Power BI and Power Apps practice in your browser, with real ribbons, keyboard shortcuts and dialogs. Every task checks itself and explains what went wrong.':
+    'සැබෑ ribbons, keyboard shortcuts සහ dialogs සමඟ, ඔබේ browser එකේම Windows, Excel, Word, PowerPoint, Power BI සහ Power Apps පුහුණුව. සෑම task එකක්ම තමන්ම පරීක්ෂා කර, වැරදුණේ කොතැනද කියා පැහැදිලි කරයි.',
   'Continue: {module} →': 'දිගටම කරන්න: {module} →',
   'Start with {course} →': '{course} වලින් අරඹන්න →',
   'See all courses': 'සියලු පාඨමාලා බලන්න',
@@ -127,6 +139,6 @@ export const UI_SI: Record<string, string> = {
   Breadcrumb: 'මාර්ගය',
   '← {course}': '← {course}',
   'This file is not a Knowvia progress file.': 'මෙය Knowvia ප්‍රගති ගොනුවක් නොවේ.',
-  'Knowvia is a practice companion to the Excel, Word, PowerPoint, Power BI and Power Apps digital trainings. Not affiliated with Microsoft; Excel, Word, PowerPoint, Power BI and Power Apps are trademarks of Microsoft Corporation.':
-    'Knowvia යනු Excel, Word, PowerPoint, Power BI සහ Power Apps ඩිජිටල් පුහුණුවලට සහාය වන පුහුණු මෙවලමකි. Microsoft සමඟ සම්බන්ධයක් නැත; Excel, Word, PowerPoint, Power BI සහ Power Apps යනු Microsoft Corporation හි වෙළඳ ලකුණු වේ.',
+  'Knowvia is a practice companion to the Computer Basics, Excel, Word, PowerPoint, Power BI and Power Apps digital trainings. Not affiliated with Microsoft; Windows, Excel, Word, PowerPoint, Power BI and Power Apps are trademarks of Microsoft Corporation.':
+    'Knowvia යනු පරිගණක මූලික, Excel, Word, PowerPoint, Power BI සහ Power Apps ඩිජිටල් පුහුණුවලට සහාය වන පුහුණු මෙවලමකි. Microsoft සමඟ සම්බන්ධයක් නැත; Windows, Excel, Word, PowerPoint, Power BI සහ Power Apps යනු Microsoft Corporation හි වෙළඳ ලකුණු වේ.',
 };

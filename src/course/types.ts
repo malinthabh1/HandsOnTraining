@@ -12,6 +12,8 @@ import type { PbiCtx } from '../pbi/ctx';
 import type { Pbix } from '../pbi/model';
 import type { PaCtx } from '../pa/ctx';
 import type { PaApp } from '../pa/model';
+import type { PcCtx } from '../pc/ctx';
+import type { PcState } from '../pc/model';
 
 export interface CheckResult {
   pass: boolean;
@@ -81,7 +83,7 @@ interface ModuleBase<C> {
   /** Bump when the starting workbook or document changes, so saved copies of the old one are discarded. */
   version: number;
   /** Which course the module belongs to (Basics when left out). */
-  course?: 'advanced' | 'word' | 'ppt' | 'pbi' | 'pa';
+  course?: 'advanced' | 'word' | 'ppt' | 'pbi' | 'pa' | 'pc';
   learn: LearnSection[];
   tasks: Task<C>[];
 }
@@ -120,7 +122,14 @@ export interface PaModule extends ModuleBase<PaCtx> {
   build(): PaApp;
 }
 
-export type AnyModule = CourseModule | WordModule | PptModule | PbiModule | PaModule;
+/** A Computer Basics module: practice on a Windows 11 computer. */
+export interface PcModule extends ModuleBase<PcCtx> {
+  app: 'pc';
+  course: 'pc';
+  build(): PcState;
+}
+
+export type AnyModule = CourseModule | WordModule | PptModule | PbiModule | PaModule | PcModule;
 
 /* ---------------------------------------------------------------- helpers */
 

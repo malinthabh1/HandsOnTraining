@@ -6,7 +6,7 @@ how the owner likes to work, the house rules, and where things stand.
 ## The project
 
 - **Knowvia** is an Office practice web app. Learners do real tasks in a browser copy of
-  Excel, Word, PowerPoint, Power BI or Power Apps; every task checks itself and explains what's wrong.
+  Windows, Excel, Word, PowerPoint, Power BI or Power Apps; every task checks itself and explains what's wrong.
   It's in English and Sinhala.
 - **Live:** https://knowvia.cc (Vercel, auto-deploys on every push to `main`).
 - **Repo:** `malinthabh1/HandsOnTraining` (public). This app lives in `excel-practice-lab/`.
@@ -17,6 +17,7 @@ how the owner likes to work, the house rules, and where things stand.
 
 | Course | Route | Module ids | Editor |
 |---|---|---|---|
+| Computer Basics | `#/pc` | `d1`–`d6` | `src/pc/PcDesktop.tsx` |
 | Excel Basics | `#/basics` | `m1`–`m7` | grid (`src/grid`) |
 | Excel Advanced | `#/advanced` | `a1`–`a6` | grid |
 | Word Basics | `#/word` | `w1`–`w6` | `src/word/WordEditor.tsx` |
@@ -37,6 +38,7 @@ how the owner likes to work, the house rules, and where things stand.
 
 - Power BI Basics (`b1`–`b7`) was added after this handover. See "Power BI practice" below.
 - Power Apps Basics (`c1`–`c7`) was added after that. See "Power Apps practice" below.
+- Computer Basics (`d1`–`d6`) came next, and is listed first on the home page. See "Computer Basics practice" below.
 - The main bundle is ~820 kB (the Vite warns about chunk size). The editors are already lazy;
   the course data and the Sinhala translations are not.
 - In the browser preview pane, keyboard Ctrl+V can't read the clipboard. To test a paste,
@@ -150,6 +152,32 @@ npm run build
 - Tests: `src/course/pa.course.test.ts` solves every module the way a learner would.
 - Sinhala: `si/c1.ts`–`c7.ts`, check and Power Fx messages in `si/pa-msgs.ts` (`PA_MSGS`),
   editor toasts in `PA_EDITOR_MSGS` (merged into `msg-si.ts`).
+
+### Computer Basics practice (`src/pc`)
+
+- `model.ts`: the `PcState`: session (off, lock, PIN, desktop), windows (position, z-order,
+  min/max, snap), a flat file system keyed by path (Desktop, Downloads, OneDrive, Pictures,
+  `USB Drive (E:)`; ZIP contents, OneDrive status, a deliberately broken file), the Recycle
+  Bin, clipboard and its history, Edge (favourites, history, downloads, cookies), settings,
+  Teams chats, an MFA prompt and notifications. The practice PIN is `1234`.
+- `PcDesktop.tsx` is the shell: lock screen and PIN, desktop icons, taskbar, Start and search,
+  window frames (drag, resize, Snap layouts), Alt + Tab, Task view, Quick Settings,
+  notifications, the Snipping Tool, clipboard history, context menus and the power menu.
+  Keys go to global shortcuts first, then to the top window's handler (`api.onKeys`).
+- Browsers can't catch Windows-key shortcuts (and Chrome keeps Ctrl + T/W/N for itself), so
+  an **on-screen keyboard** under the desk has sticky ⊞/Ctrl/Alt/Shift keys. Click ⊞ twice
+  for a plain Windows key; Alt latched + Tab opens Alt + Tab, and Alt again switches.
+- `Explorer.tsx` (tabs, navigation pane, command bar, rename, Recycle Bin, ZIP, USB, OneDrive),
+  `Edge.tsx` (tabs, address bar, favourites, downloads, PDF viewer, print to PDF, InPrivate,
+  clear data, cookie banner, scam page, sign-in pages), `Apps.tsx` (Settings, Teams, simple
+  document windows, SmartScreen), `sites.ts` (the practice web as data), `ctx.ts` (events, `Api`).
+- A screenshot is an image clip whose `shows` lists what was on screen (window titles,
+  `error:<file>` when the broken file's error is showing); Teams messages keep it.
+- `src/course/pcData.ts`: the starting computer (`basePc`, `safetyPc`) and shared checks.
+- Tests: `src/course/pc.course.test.ts` solves every module at the state level.
+- Sinhala: `si/d1.ts`–`d6.ts`, check messages in `si/pc-msgs.ts` (`PC_MSGS`), toasts in
+  `PC_EDITOR_MSGS` (merged into `msg-si.ts`). The simulated Windows UI itself stays in English,
+  as it is on the learners' computers; the on-screen keyboard note is translated.
 
 ## Translation rules (enforced by `src/i18n/i18n.test.ts`)
 

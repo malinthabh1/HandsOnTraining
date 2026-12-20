@@ -143,6 +143,11 @@ kbd {
   --brand-dark: #5c1f5c;
   --brand-tint: #f4e9f4;
 }
+.theme-pc {
+  --brand: #0067c0;
+  --brand-dark: #004e93;
+  --brand-tint: #e5f1fb;
+}
 
 /* ------------------------------------------------------------------ home */
 
@@ -419,6 +424,13 @@ a.card:hover {
 .mod-body.learn-closed {
   grid-template-columns: 34px minmax(0, 1fr) 330px;
 }
+/* Keep the practice and tasks in their columns when the notes float over the page (narrow screens). */
+.mod-body > .practice {
+  grid-column: 2;
+}
+.mod-body > .tasks {
+  grid-column: 3;
+}
 
 .learn {
   position: relative;
@@ -526,6 +538,7 @@ a.card:hover {
 }
 
 .tasks {
+  position: relative;
   border-left: 1px solid var(--line);
   background: #fff;
   overflow: auto;
@@ -1077,6 +1090,13 @@ a.card:hover {
   }
   .mod {
     height: auto;
+  }
+  .mod > .topbar {
+    flex-wrap: wrap;
+    height: auto;
+    row-gap: 6px;
+    padding-top: 8px;
+    padding-bottom: 8px;
   }
   .mod-body,
   .mod-body.learn-closed {
@@ -2620,6 +2640,9 @@ input.wide {
 }
 .app-pa {
   --brand: #742774;
+}
+.app-pc {
+  --brand: #0067c0;
 }
 
 /* Hero */
