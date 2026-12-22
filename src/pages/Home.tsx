@@ -3,12 +3,14 @@ import { APPS, appOf, COURSES, courseOf, moduleById, numLabel, type AppId, type 
 import { localize } from '../i18n/course';
 import LangSwitch from '../i18n/LangSwitch';
 import { useLang, useT } from '../i18n/lang';
-import { exportProgress, mergeProgress, taskKey, type Progress } from '../progress';
+import { exportProgress, mergeProgress, taskKey, type Progress, type Resets } from '../progress';
+import ResetNote from '../ui/ResetNote';
 
 interface Props {
   progress: Progress;
   setLearner: (s: string) => void;
   replace: (p: Progress) => void;
+  resets: Resets;
   /** Show one course's modules; leave out for the common home page with every course. */
   course?: CourseId;
 }
@@ -68,7 +70,7 @@ function Ring({ done, total, label }: { done: number; total: number; label: stri
   );
 }
 
-export default function Home({ progress, setLearner, replace, course }: Props) {
+export default function Home({ progress, setLearner, replace, resets, course }: Props) {
   const fileRef = useRef<HTMLInputElement>(null);
   const coursesRef = useRef<HTMLElement>(null);
   const [note, setNote] = useState<string | null>(null);
@@ -92,6 +94,21 @@ export default function Home({ progress, setLearner, replace, course }: Props) {
   const allTasks = courses.reduce((s, x) => s + x.total, 0);
   const allDone = courses.reduce((s, x) => s + x.done, 0);
   const one = course ? courses.find((c) => c.id === course) : undefined;
+
+  /** Whether any of these modules (null: any module) has ticks or hint counts to clear. */
+  const touched = (ids: string[] | null) => Object.keys(progress.tasks).some((k) => !ids || ids.includes(k.slice(0, k.indexOf('.'))));
+
+  function resetCourse(c: (typeof courses)[number]) {
+    if (!confirm(t('Reset your progress in {course}? Ticked tasks, hint counts and practice files in all {n} of its modules are cleared.', { course: t(c.title), n: c.modules.length }))) return;
+    setNote(null);
+    resets.reset(c.modules.map((m) => m.id));
+  }
+
+  function resetAll() {
+    if (!confirm(t('Reset all your progress in Knowvia? Every ticked task, hint count and practice file in every course is cleared. Your name and language stay.'))) return;
+    setNote(null);
+    resets.reset(null);
+  }
 
   // The module to resume: the last one opened, or the first unfinished one in its course.
   const lastEn = progress.last ? moduleById(progress.last) : undefined;
@@ -192,6 +209,13 @@ export default function Home({ progress, setLearner, replace, course }: Props) {
               </div>
             );
           })}
+        </section>
+        <section className="reset-strip" aria-label={t('Start the course again')}>
+          <p>{t('Want to practise this course from the start? Resetting clears its ticked tasks, hint counts and practice files.')}</p>
+          <button type="button" className="ghost danger" onClick={() => resetCourse(one)} disabled={!touched(one.modules.map((m) => m.id))}>
+            {t('Reset course progress')}
+          </button>
+          <ResetNote resets={resets} text="Your progress in this course was reset." />
         </section>
         {footer}
       </div>
@@ -368,6 +392,14 @@ export default function Home({ progress, setLearner, replace, course }: Props) {
             />
           </div>
           {note && <p className="note">{note}</p>}
+          <div className="reset-all">
+            <h3>{t('Start over')}</h3>
+            <p>{t('Clear ticked tasks, hint counts and practice files in every course. To reset one course, open it and use Reset course progress at the bottom.')}</p>
+            <button type="button" className="ghost danger" onClick={resetAll} disabled={!touched(null)}>
+              {t('Reset all progress')}
+            </button>
+            <ResetNote resets={resets} text="All your progress was reset." />
+          </div>
         </div>
       </section>
 

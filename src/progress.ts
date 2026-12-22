@@ -2,7 +2,7 @@
  * Progress lives in this browser (localStorage). There is no server: learners move
  * progress between devices, or hand it to a trainer, by exporting a small JSON file.
  */
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Workbook } from './engine/types';
 
 export interface TaskProgress {
@@ -45,6 +45,44 @@ function load(): Progress {
 
 export const taskKey = (moduleId: string, taskId: string) => `${moduleId}.${taskId}`;
 
+/** What a reset cleared, kept so it can be undone. */
+export interface ResetSnapshot {
+  /** The modules reset, or null for all of them. */
+  ids: string[] | null;
+  progress: Progress;
+  /** Saved practice files (localStorage key and value) that were removed. */
+  files: [string, string][];
+}
+
+const inScope = (ids: string[] | null, moduleId: string) => !ids || ids.includes(moduleId);
+
+/** Progress with the ticks and hint counts of some modules cleared (null: of every module). */
+export function clearModules(p: Progress, ids: string[] | null): Progress {
+  const tasks = ids ? Object.fromEntries(Object.entries(p.tasks).filter(([k]) => !inScope(ids, k.slice(0, k.indexOf('.'))))) : {};
+  const last = p.last && inScope(ids, p.last) ? undefined : p.last;
+  return { ...p, tasks, last, updatedAt: new Date().toISOString() };
+}
+
+/** Put back what a reset cleared. Ticks earned since the reset stay. */
+export function restoreModules(cur: Progress, snap: ResetSnapshot): Progress {
+  return { ...cur, tasks: { ...cur.tasks, ...snap.progress.tasks }, last: cur.last ?? snap.progress.last, updatedAt: new Date().toISOString() };
+}
+
+/** The saved practice files of some modules (null: of every module). */
+function practiceFiles(ids: string[] | null): [string, string][] {
+  const out: [string, string][] = [];
+  try {
+    for (let i = 0; i < localStorage.length; i++) {
+      const k = localStorage.key(i);
+      if (!k?.startsWith('epl:wb:')) continue;
+      if (inScope(ids, k.split(':')[2])) out.push([k, localStorage.getItem(k) ?? '']);
+    }
+  } catch {
+    /* storage blocked */
+  }
+  return out;
+}
+
 export function useProgress() {
   const [progress, setProgress] = useState<Progress>(load);
 
@@ -70,11 +108,47 @@ export function useProgress() {
 
   const replace = useCallback((p: Progress) => setProgress(p), []);
 
+  const cur = useRef(progress);
+  cur.current = progress;
+  /** The last reset, until it is undone or dismissed. */
+  const [undoable, setUndoable] = useState<ResetSnapshot | null>(null);
+  /** Bumped on every reset and undo, so an open module page reloads its practice file. */
+  const [epoch, setEpoch] = useState(0);
+
+  /** Clear ticks, hint counts and saved practice files: of the given modules, or of everything (null). */
+  const reset = useCallback((ids: string[] | null) => {
+    const files = practiceFiles(ids);
+    try {
+      for (const [k] of files) localStorage.removeItem(k);
+    } catch {
+      /* ignore */
+    }
+    setUndoable({ ids, progress: cur.current, files });
+    setProgress((p) => clearModules(p, ids));
+    setEpoch((e) => e + 1);
+  }, []);
+
+  const undoReset = useCallback(() => {
+    if (!undoable) return;
+    try {
+      for (const [k, v] of undoable.files) localStorage.setItem(k, v);
+    } catch {
+      /* ignore */
+    }
+    setProgress((p) => restoreModules(p, undoable));
+    setUndoable(null);
+    setEpoch((e) => e + 1);
+  }, [undoable]);
+
+  const dismissReset = useCallback(() => setUndoable(null), []);
+
   /** Remember the module just opened. */
   const visit = useCallback((id: string) => setProgress((p) => (p.last === id ? p : { ...p, last: id })), []);
 
-  return { progress, update, setLearner, replace, visit };
+  return { progress, update, setLearner, replace, visit, resets: { reset, undoReset, dismissReset, undoable, epoch } };
 }
+
+export type Resets = ReturnType<typeof useProgress>['resets'];
 
 export function exportProgress(p: Progress) {
   const blob = new Blob([JSON.stringify(p, null, 2)], { type: 'application/json' });

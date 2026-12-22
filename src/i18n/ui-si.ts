@@ -26,6 +26,28 @@ export const UI_SI: Record<string, string> = {
   'Progress imported. Tasks done in either copy are now ticked.': 'ප්‍රගතිය import කළා. පිටපත් දෙකෙන් ඕනෑම එකක නිම කළ tasks දැන් tick වී ඇත.',
   'That file could not be read.': 'එම ගොනුව කියවිය නොහැකි විය.',
 
+  // Resetting progress
+  'Start over': 'මුල සිට අරඹන්න',
+  'Clear ticked tasks, hint counts and practice files in every course. To reset one course, open it and use Reset course progress at the bottom.':
+    'සියලු පාඨමාලාවල tick කළ tasks, ඉඟි ගණන් සහ පුහුණු ගොනු මකන්න. එක් පාඨමාලාවක් පමණක් නැවත සකසන්න, එය විවෘත කර පහළ ඇති පාඨමාලා ප්‍රගතිය නැවත සකසන්න භාවිත කරන්න.',
+  'Reset all progress': 'සියලු ප්‍රගතිය නැවත සකසන්න',
+  'Reset all your progress in Knowvia? Every ticked task, hint count and practice file in every course is cleared. Your name and language stay.':
+    'Knowvia හි ඔබේ සියලු ප්‍රගතිය නැවත සකසන්නද? සෑම පාඨමාලාවකම tick කළ සෑම task එකක්ම, ඉඟි ගණන් සහ පුහුණු ගොනු මැකේ. ඔබේ නම සහ භාෂාව එලෙසම පවතී.',
+  'All your progress was reset.': 'ඔබේ සියලු ප්‍රගතිය නැවත සකසන ලදී.',
+  'Start the course again': 'පාඨමාලාව නැවත අරඹන්න',
+  'Want to practise this course from the start? Resetting clears its ticked tasks, hint counts and practice files.':
+    'මේ පාඨමාලාව මුල සිට පුහුණු වීමට අවශ්‍යද? නැවත සැකසීමෙන් එහි tick කළ tasks, ඉඟි ගණන් සහ පුහුණු ගොනු මැකේ.',
+  'Reset course progress': 'පාඨමාලා ප්‍රගතිය නැවත සකසන්න',
+  'Reset your progress in {course}? Ticked tasks, hint counts and practice files in all {n} of its modules are cleared.':
+    '{course} හි ඔබේ ප්‍රගතිය නැවත සකසන්නද? එහි පාඩම් {n} හි tick කළ tasks, ඉඟි ගණන් සහ පුහුණු ගොනු මැකේ.',
+  'Your progress in this course was reset.': 'මේ පාඨමාලාවේ ඔබේ ප්‍රගතිය නැවත සකසන ලදී.',
+  'Reset progress in this module': 'මේ පාඩමේ ප්‍රගතිය නැවත සකසන්න',
+  'Reset your progress in this module? Its ticked tasks and hint counts are cleared, and the practice starts again from the beginning.':
+    'මේ පාඩමේ ඔබේ ප්‍රගතිය නැවත සකසන්නද? එහි tick කළ tasks සහ ඉඟි ගණන් මැකේ, පුහුණුව නැවත මුල සිට ආරම්භ වේ.',
+  'Your progress in this module was reset.': 'මේ පාඩමේ ඔබේ ප්‍රගතිය නැවත සකසන ලදී.',
+  'Undo': 'අහෝසි කරන්න',
+  'Dismiss': 'වසන්න',
+
   // Module page
   'Module {n}': 'පාඩම {n}',
   '{done} of {total} tasks done': 'tasks {total} න් {done} ක් නිම කළා',

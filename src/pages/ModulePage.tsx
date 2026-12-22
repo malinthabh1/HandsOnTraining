@@ -7,7 +7,8 @@ import type { GridEvent } from '../grid/events';
 import { localize, msgIn } from '../i18n/course';
 import LangSwitch from '../i18n/LangSwitch';
 import { useLang, useT } from '../i18n/lang';
-import { clearWorkbook, loadWorkbook, saveWorkbook, taskKey, type Progress, type TaskProgress } from '../progress';
+import { clearWorkbook, loadWorkbook, saveWorkbook, taskKey, type Progress, type Resets, type TaskProgress } from '../progress';
+import ResetNote from '../ui/ResetNote';
 import { Keys, Rich } from '../ui/Rich';
 import { makeWordCtx, type WordEvent } from '../word/ctx';
 import type { WordDoc } from '../word/model';
@@ -31,6 +32,7 @@ interface Props {
   mod: AnyModule;
   progress: Progress;
   update: (k: string, fn: (t: TaskProgress) => TaskProgress) => void;
+  resets: Resets;
 }
 
 interface Feedback {
@@ -46,7 +48,7 @@ const MAX_LOG = 400;
 type Data = Workbook | WordDoc | Deck | Pbix | PaApp | PcState;
 type AnyEvent = GridEvent | WordEvent | PptEvent | PbiEvent | PaEvent | PcEvent;
 
-export default function ModulePage({ mod: modEn, progress, update }: Props) {
+export default function ModulePage({ mod: modEn, progress, update, resets }: Props) {
   const lang = useLang();
   const t = useT();
   const tr = t;
@@ -183,6 +185,14 @@ export default function ModulePage({ mod: modEn, progress, update }: Props) {
     setFeedback(null);
     wbRef.current = fresh;
     setWb(fresh);
+  }
+
+  /** Ticks or hint counts to clear in this module. */
+  const hasProgress = tasks.some((t) => progress.tasks[taskKey(mod.id, t.id)]);
+
+  function resetProgress() {
+    if (!confirm(t('Reset your progress in this module? Its ticked tasks and hint counts are cleared, and the practice starts again from the beginning.'))) return;
+    resets.reset([mod.id]);
   }
 
   const sheets = isDoc ? null : (wb as Workbook).sheets;
@@ -358,6 +368,7 @@ export default function ModulePage({ mod: modEn, progress, update }: Props) {
         <aside className="tasks" aria-label={t('Practice tasks')}>
           <h2>{t('Practice tasks')}</h2>
           <p className="tasks-sub">{t(isDoc ? 'About {n} minutes. Tasks tick themselves off as you work.' : 'About {n} minutes. Pick a task to open its sheet.', { n: mod.minutes })}</p>
+          <ResetNote resets={resets} text="Your progress in this module was reset." />
           {allDone && (
             <div className="complete">
               <strong>{t('Module complete!')}</strong>
@@ -477,6 +488,11 @@ export default function ModulePage({ mod: modEn, progress, update }: Props) {
               );
             })}
           </ol>
+          <div className="reset-foot">
+            <button type="button" className="ghost sm danger" onClick={resetProgress} disabled={!hasProgress}>
+              {t('Reset progress in this module')}
+            </button>
+          </div>
         </aside>
       </div>
     </div>

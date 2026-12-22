@@ -23,7 +23,7 @@ function useRoute() {
 
 export default function App() {
   const route = useRoute();
-  const { progress, update, setLearner, replace, visit } = useProgress();
+  const { progress, update, setLearner, replace, visit, resets } = useProgress();
   const mod = moduleById(route);
   const course = COURSES.find((c) => c.id === route);
   const lang = useLang();
@@ -42,6 +42,10 @@ export default function App() {
     window.scrollTo(0, 0);
   }, [mod, course]);
 
+  // An undo offer belongs to the page it was made on.
+  const { dismissReset } = resets;
+  useEffect(() => dismissReset(), [route, dismissReset]);
+
   useEffect(() => {
     if (mod?.available) visit(mod.id);
   }, [mod, visit]);
@@ -54,10 +58,10 @@ export default function App() {
   if (mod?.available)
     return (
       <Suspense fallback={<Loading text={lang === 'si' ? UI_SI['Loading the practice…'] : 'Loading the practice…'} />}>
-        <ModulePage key={mod.id} mod={mod} progress={progress} update={update} />
+        <ModulePage key={`${mod.id}:${resets.epoch}`} mod={mod} progress={progress} update={update} resets={resets} />
       </Suspense>
     );
-  return <Home key={course?.id ?? 'home'} progress={progress} setLearner={setLearner} replace={replace} course={course?.id} />;
+  return <Home key={course?.id ?? 'home'} progress={progress} setLearner={setLearner} replace={replace} resets={resets} course={course?.id} />;
 }
 
 function Loading({ text }: { text: string }) {

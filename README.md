@@ -18,6 +18,9 @@ The home page (`#/`) lists the courses; each course has its own page (`#/pc`, `#
 
 No backend: progress and practice sheets are saved in the browser (localStorage). Learners can
 export/import a progress file from the home page to move devices or send it to a trainer.
+They can also start over at three levels, each with an Undo: one module (bottom of its task list),
+one course (bottom of the course page) or everything (Start over, on the home page). A reset clears
+ticked tasks, hint counts and saved practice files; the learner's name and language stay.
 
 ## Run it locally
 

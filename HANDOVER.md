@@ -94,6 +94,12 @@ npm run build
   misspellings (tagret, acheived, breakdwon) are deliberate.
 - `src/pages/ModulePage.tsx` picks the editor by `mod.app` (grid, Word or PPT), builds the
   check context (`makeCtx` / `makeWordCtx` / `makePptCtx`) and runs the checks on each change.
+- **Progress** (`src/progress.ts`): `useProgress()` holds the ticks; `resets.reset(ids | null)`
+  clears the ticks, hint counts and `epl:wb:*` practice files of those modules (null: all),
+  keeping a `ResetSnapshot` so `resets.undoReset()` can put them back. `resets.epoch` is in the
+  module page's `key`, so an open module reloads after a reset or undo. The undo offer
+  (`src/ui/ResetNote.tsx`) is dropped when the route changes. The header's "Reset sheets/
+  computer…" button is different: it only rebuilds the practice file and keeps the ticks.
 - Editors log events (`{type:'cmd', name, detail}`, and for PPT also `{type:'show', …}`).
   Checks read the model plus that log; for example, `checkTheme` needs both a theme other
   than Office and a `variant` command.

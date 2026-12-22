@@ -109,6 +109,73 @@ kbd {
   opacity: 0.5;
   cursor: default;
 }
+/* Buttons that clear progress. */
+.ghost.danger {
+  color: #b3261e;
+  border-color: #efc7c3;
+}
+.ghost.danger:hover:not(:disabled) {
+  background: #fdf0ef;
+  border-color: #b3261e;
+}
+
+/* ---------------------------------------------------- resetting progress */
+
+.reset-note {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 8px 0 12px;
+  padding: 8px 10px;
+  background: var(--note);
+  border-radius: 8px;
+  font-size: 0.88rem;
+  color: var(--ink);
+}
+.reset-x {
+  margin-left: auto;
+  border: 0;
+  background: none;
+  cursor: pointer;
+  font-size: 1.1rem;
+  line-height: 1;
+  color: var(--muted);
+}
+.reset-foot {
+  margin-top: 16px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+.reset-strip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  margin: -8px 0 0;
+  padding: 14px 18px;
+  background: var(--card);
+  border: 1px dashed var(--line);
+  border-radius: 14px;
+}
+.reset-strip > p {
+  flex: 1 1 280px;
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+.reset-strip .reset-note {
+  flex-basis: 100%;
+  margin: 0;
+}
+.reset-all {
+  margin-top: 20px;
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+}
+.reset-all h3 {
+  margin: 0 0 6px;
+  font-size: 0.98rem;
+}
 
 /* ------------------------------------------------------------- themes */
 
