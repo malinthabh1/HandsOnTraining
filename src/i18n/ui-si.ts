@@ -138,6 +138,12 @@ export const UI_SI: Record<string, string> = {
   // Computer Basics
   'Computer Basics': 'පරිගණක මූලික',
   'Five modules and a final project: Windows, files and folders, the web, and staying safe online.': 'පාඩම් පහක් සහ අවසාන ව්‍යාපෘතියක්: Windows, files සහ folders, web එක, සහ online ආරක්ෂිතව සිටීම.',
+  'Computer Skills Intermediate': 'පරිගණක කුසලතා මධ්‍යම',
+  'Five modules and a final project: work faster, files like a pro, Edge power tools, a healthy PC and security.':
+    'පාඩම් පහක් සහ අවසාන ව්‍යාපෘතියක්: වේගයෙන් වැඩ කිරීම, files දක්ෂ ලෙස හැසිරවීම, Edge හි බලවත් මෙවලම්, නිරෝගී PC එකක් සහ ආරක්ෂාව.',
+  'Computer Intermediate {n}': 'පරිගණක මධ්‍යම {n}',
+  'Computer Intermediate {n} practice': 'පරිගණක මධ්‍යම {n} පුහුණුව',
+  'Computer Intermediate {n}: {title} · Knowvia': 'පරිගණක මධ්‍යම {n}: {title} · Knowvia',
   'Computer {n}': 'පරිගණක {n}',
   'Computer {n} practice': 'පරිගණක {n} පුහුණුව',
   'Computer {n}: {title} · Knowvia': 'පරිගණක {n}: {title} · Knowvia',

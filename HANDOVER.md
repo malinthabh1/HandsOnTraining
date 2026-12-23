@@ -18,6 +18,7 @@ how the owner likes to work, the house rules, and where things stand.
 | Course | Route | Module ids | Editor |
 |---|---|---|---|
 | Computer Basics | `#/pc` | `d1`–`d6` | `src/pc/PcDesktop.tsx` |
+| Computer Skills Intermediate | `#/pci` | `di1`–`di6` | the same desktop, with `PcState.pro` set |
 | Excel Basics | `#/basics` | `m1`–`m7` | grid (`src/grid`) |
 | Excel Advanced | `#/advanced` | `a1`–`a6` | grid |
 | Word Basics | `#/word` | `w1`–`w6` | `src/word/WordEditor.tsx` |
@@ -42,7 +43,7 @@ Courses added since then are listed under the gaps below; see `git log` for the 
 - Power BI Basics (`b1`–`b7`) was added after this handover. See "Power BI practice" below.
 - Power Apps Basics (`c1`–`c7`) was added after that. See "Power Apps practice" below.
 - Computer Basics (`d1`–`d6`) came next, and is listed first on the home page. See "Computer Basics practice" below.
-- Three intermediate courses follow (Dec 2026), from the owner's three decks. Word Intermediate and PowerPoint Intermediate are in. See their sections below.
+- Three intermediate courses follow (Dec 2026), from the owner's three decks: Word, PowerPoint and Computer Skills Intermediate. See their sections below.
 - The main bundle is over 1 MB (Vite warns about chunk size). The editors are already lazy;
   the course data and the Sinhala translations are not.
 - In the browser preview pane, keyboard Ctrl+V can't read the clipboard. To test a paste,
@@ -221,6 +222,24 @@ npm run build
 - Sinhala: `si/d1.ts`–`d6.ts`, check messages in `si/pc-msgs.ts` (`PC_MSGS`), toasts in
   `PC_EDITOR_MSGS` (merged into `msg-si.ts`). The simulated Windows UI itself stays in English,
   as it is on the learners' computers; the on-screen keyboard note is translated.
+
+### Computer Skills Intermediate (`src/pc`, `PcState.pro`)
+
+- Everything new hangs on `pc.pro` (`emptyPro()` in `model.ts`). Computer Basics computers have no
+  `pro`, so they look and act as before; a test checks this.
+- `ProDesk.tsx`: Snap layouts and Snap Assist, snap groups, named virtual desktops, clipboard
+  history with pins, Run, Project, Live captions, Magnifier, voice typing. `ProApps.tsx`: Task
+  Manager, Windows Security, Outlook. `SettingsPro.tsx`: the extra Settings pages.
+- `ExplorerPro.tsx`: bulk rename, copy as path, group by, preview and details panes, version
+  history, manage access. `EdgePro.tsx`: tab groups, search tabs, split screen; the rest (profiles,
+  vertical tabs, PDF notes, Immersive Reader, Translate, capture, QR) is in `Edge.tsx`.
+- `search.ts`: File Explorer's search filters (`ext:`, `datemodified:`, `size:`, `kind:`, quotes,
+  OR, NOT) and the sums in Start. "Today" on the practice computer is Tuesday 1 December 2026.
+- `src/course/pciData.ts` has the computer (`proPc`), the emails and shared checks;
+  `pci.course.test.ts` solves every task. Styles are in `pro.css`.
+- Sinhala: `si/di1.ts`–`di6.ts`, with messages and toasts in `si/pci-msgs.ts`.
+- Only described in the lessons, not simulated: Edge workspaces and sleeping tabs, drawing on
+  PDFs, Network reset, dark mode, PowerToys, the OneDrive website.
 
 ## Translation rules (enforced by `src/i18n/i18n.test.ts`)
 

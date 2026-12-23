@@ -3,13 +3,15 @@
  * favourites and the favourites bar, history, downloads, PDFs, printing and Save as PDF,
  * InPrivate windows, clearing browsing data, cookie banners, zoom and Find on page.
  */
-import { useEffect, useRef, useState } from 'react';
+import { Fragment, useEffect, useRef, useState } from 'react';
 import type React from 'react';
 import type { Api } from './ctx';
-import { baseName, fmtSize, NOW, uniqueName, DOCS, type EdgeTab, type Win, BAD_CHARS } from './model';
-import { hostOf, looksLikeUrl, normalizeUrl, NEWTAB, pageFor, searchUrl, INTRANET, OFFICE, WEATHER, type Block, type DownloadSpec, type Page } from './sites';
+import { addClip, baseName, fmtSize, NOW, uniqueName, DOCS, type EdgeTab, type PdfMark, type Win, BAD_CHARS } from './model';
+import { arrange, GROUP_COLORS, SplitPicker, TabSearch } from './EdgePro';
+import { Qr } from './ProApps';
+import { fileUrl, hostOf, looksLikeUrl, normalizeUrl, NEWTAB, pageFor, searchUrl, INTRANET, OFFICE, WEATHER, type Block, type DownloadSpec, type Page } from './sites';
 
-type Flyout = null | 'favs' | 'history' | 'downloads' | 'more';
+type Flyout = null | 'favs' | 'history' | 'downloads' | 'more' | 'profile' | 'tabs' | 'capture' | 'qr';
 type Dialog = null | { k: 'fav'; name: string; bar: boolean } | { k: 'print'; printer: string } | { k: 'save'; name: string; folder: string } | { k: 'clear'; range: string; kinds: string[] };
 
 const PRINTERS = ['Floor 2 printer', 'Save as PDF'];
@@ -21,12 +23,16 @@ const CLEAR_KINDS: [string, string][] = [
 ];
 
 const filePath = (url: string) => decodeURIComponent(url.replace(/^file:\/\/\//, ''));
-export const fileUrl = (path: string) => `file:///${encodeURIComponent(path).replace(/%2F/g, '/')}`;
+export { fileUrl };
 
 export default function Edge({ win, api }: { win: Win; api: Api }) {
   const { pc } = api;
   const ed = win.edge ?? { tabs: [{ url: NEWTAB, back: [], fwd: [] }], tab: 0 };
+  const pro = pc.pro;
+  const personal = !!ed.personal;
   const priv = !!ed.private;
+  /** Browsing that isn't kept in the work profile's history */
+  const apart = priv || personal;
   const tabIdx = Math.min(ed.tab, ed.tabs.length - 1);
   const tab = ed.tabs[tabIdx];
   const page: Page = pageFor(tab.url);
@@ -39,12 +45,23 @@ export default function Edge({ win, api }: { win: Win; api: Api }) {
   const [signinDone, setSigninDone] = useState(false);
   const addrRef = useRef<HTMLInputElement>(null);
   const isFile = tab.url.startsWith('file://');
+  const [groupEdit, setGroupEdit] = useState<number | null>(null);
+  const [splitPick, setSplitPick] = useState(false);
+  const [reader, setReader] = useState(false);
+  const [aloud, setAloud] = useState<number | null>(null);
+  const [pen, setPen] = useState<null | 'hl' | 'note'>(null);
+  const [noteAt, setNoteAt] = useState<null | { line: number; text: string }>(null);
   const host = isFile ? '' : hostOf(tab.url);
 
   useEffect(() => {
     if (!editing) setAddr(tab.url === NEWTAB ? '' : tab.url);
     setSigninDone(false);
     setSigninTyped('');
+    setReader(false);
+    setAloud(null);
+    setPen(null);
+    setNoteAt(null);
+    setSplitPick(false);
   }, [tab.url, tabIdx]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const setEd = (fn: (e: NonNullable<Win['edge']>) => NonNullable<Win['edge']>) =>
@@ -53,9 +70,9 @@ export default function Edge({ win, api }: { win: Win; api: Api }) {
 
   function nav(url: string, how: 'link' | 'address' | 'search' = 'link') {
     const title = pageFor(url).title;
-    setTab((t) => ({ url, back: [...t.back, t.url], fwd: [], zoom: t.zoom }));
-    if (!priv) api.set((p) => ({ ...p, edge: { ...p.edge, history: [{ url, title }, ...p.edge.history].slice(0, 60) } }));
-    api.cmd('visit', `${priv ? 'private:' : ''}${url}`);
+    setTab((t) => ({ ...t, url, back: [...t.back, t.url], fwd: [], translated: undefined, marks: undefined }));
+    if (!apart) api.set((p) => ({ ...p, edge: { ...p.edge, history: [{ url, title }, ...p.edge.history].slice(0, 60) } }));
+    api.cmd('visit', `${priv ? 'private:' : personal ? 'personal:' : ''}${url}`);
     if (how !== 'link') api.cmd(how, url);
     setEditing(false);
     setFly(null);
@@ -89,7 +106,7 @@ export default function Edge({ win, api }: { win: Win; api: Api }) {
   }
   function closeTab(i: number) {
     const t = ed.tabs[i];
-    api.set((p) => ({ ...p, edge: { ...p.edge, closed: [t, ...p.edge.closed].slice(0, 10) } }));
+    if (!personal) api.set((p) => ({ ...p, edge: { ...p.edge, closed: [t, ...p.edge.closed].slice(0, 10) } }));
     api.cmd('closeTab', t.url);
     if (ed.tabs.length === 1) return api.close(win.id);
     setEd((e) => ({ ...e, tabs: e.tabs.filter((_, j) => j !== i), tab: Math.max(0, e.tab > i || e.tab === e.tabs.length - 1 ? e.tab - 1 : e.tab) }));
@@ -114,9 +131,12 @@ export default function Edge({ win, api }: { win: Win; api: Api }) {
     setFly('downloads');
   }
 
-  const favHere = pc.edge.favs.find((f) => f.url === tab.url);
+  /** The personal profile has its own (empty) favourites. */
+  const favs = personal ? [] : pc.edge.favs;
+  const favHere = favs.find((f) => f.url === tab.url);
   function addFav() {
     if (tab.url === NEWTAB) return;
+    if (personal) return api.say('Favourites you add here stay in your personal profile.');
     if (!favHere) api.set((p) => ({ ...p, edge: { ...p.edge, favs: [...p.edge.favs, { url: tab.url, title: page.title, bar: true }] } }));
     setDialog({ k: 'fav', name: favHere?.title ?? page.title, bar: favHere?.bar ?? true });
     api.cmd('favourite', tab.url);
@@ -161,10 +181,93 @@ export default function Edge({ win, api }: { win: Win; api: Api }) {
     api.say('Browsing data cleared.');
   }
 
+  /* ---------------------------------------------------------------- Computer Skills Intermediate */
+
+  const pdf = isFile ? pc.fs[filePath(tab.url)] : undefined;
+  const marks: PdfMark[] = tab.marks ?? pdf?.marks ?? [];
+  const markLine = (line: number, m: Partial<PdfMark>) => {
+    const was = marks.find((x) => x.line === line);
+    setTab((t) => ({ ...t, marks: [...marks.filter((x) => x.line !== line), { ...was, line, ...m }].filter((x) => x.hl || x.note) }));
+  };
+  function savePdf() {
+    if (!pdf || !tab.marks) return;
+    const p0 = filePath(tab.url);
+    api.set((p) => ({ ...p, fs: { ...p.fs, [p0]: { ...p.fs[p0], marks: tab.marks, modified: NOW } } }));
+    setTab((t) => ({ ...t, marks: undefined }));
+    api.cmd('pdfSave', p0);
+    api.say(`Saved ${baseName(p0)}.`);
+  }
+  function toggleReader() {
+    if (isFile || tab.url === NEWTAB || !page.blocks.length) return api.say('Immersive Reader isn’t available for this page. Try it on an article.');
+    if (!reader) api.cmd('reader', tab.url);
+    setReader(!reader);
+  }
+  function readAloud() {
+    if (aloud === null) api.cmd('readAloud', tab.url);
+    setAloud(aloud === null ? 0 : null);
+  }
+  const spoken = isFile ? (pdf?.body ?? '').split('\n').length : page.blocks.length;
+  useEffect(() => {
+    if (aloud === null) return;
+    const id = setTimeout(() => setAloud(aloud + 1 < spoken ? aloud + 1 : null), 1800);
+    return () => clearTimeout(id);
+  }, [aloud, spoken]);
+  function regroup(fn: (t: EdgeTab, i: number) => EdgeTab, groups = ed.groups) {
+    setEd((e) => ({ ...e, ...arrange(e.tabs.map(fn), e.tab), groups }));
+  }
+  function addGroup(i: number) {
+    const id = Math.max(0, ...(ed.groups ?? []).map((g) => g.id)) + 1;
+    regroup((t, j) => (j === i ? { ...t, group: id, pinned: undefined } : t), [...(ed.groups ?? []), { id, name: '', color: GROUP_COLORS[(id - 1) % GROUP_COLORS.length] }]);
+    setGroupEdit(id);
+    api.cmd('tabGroup', 'new');
+  }
+  const patchGroup = (id: number, g: object) => setEd((e) => ({ ...e, groups: e.groups?.map((x) => (x.id === id ? { ...x, ...g } : x)) }));
+  function pinTab(i: number) {
+    api.cmd(ed.tabs[i].pinned ? 'unpinTab' : 'pinTab', ed.tabs[i].url);
+    regroup((t, j) => (j === i ? { ...t, pinned: !t.pinned || undefined, group: undefined } : t));
+  }
+  function openProfile(p: boolean) {
+    setFly(null);
+    if (p === personal) return;
+    api.cmd('profile', p ? 'personal' : 'work');
+    const other = pc.wins.find((w) => w.app === 'edge' && !w.edge?.private && !!w.edge?.personal === p);
+    if (other) api.focus(other.id);
+    else api.open('edge', { edge: { tabs: [{ url: NEWTAB, back: [], fwd: [] }], tab: 0, ...(p ? { personal: true } : {}) } });
+  }
+  function capture(full: boolean) {
+    setFly(null);
+    api.cmd('webCapture', `${full ? 'full' : 'area'}|${tab.url}`);
+    if (!full) return api.snip();
+    const clip = { kind: 'image' as const, shows: [`Edge full page: ${page.title}`], at: NOW };
+    api.set((p) => ({ ...p, clip, clipHistory: addClip(p.clipHistory, clip) }));
+    api.say('The full page is on the clipboard as a picture. Paste it with Ctrl + V.');
+  }
+  function proKey(c: string): boolean {
+    switch (c) {
+      case 'Ctrl+S':
+        if (isFile) savePdf();
+        return true;
+      case 'F9':
+        toggleReader();
+        return true;
+      case 'Ctrl+Shift+U':
+        readAloud();
+        return true;
+      case 'Ctrl+Shift+S':
+        setFly('capture');
+        return true;
+      case 'Ctrl+Shift+A':
+        setFly('tabs');
+        return true;
+    }
+    return false;
+  }
+
   /* ---------------------------------------------------------------- keys */
 
   const keyRef = useRef<(c: string) => boolean>(() => false);
   keyRef.current = (c: string) => {
+    if (pro && proKey(c)) return true;
     switch (c) {
       case 'Ctrl+T':
         newTab();
@@ -257,10 +360,10 @@ export default function Edge({ win, api }: { win: Win; api: Api }) {
   /* ---------------------------------------------------------------- page */
 
   const cookieChoice = pc.edge.cookies[host];
-  const blocks = page.blocks;
+  const blocks = tab.translated && page.english ? page.english : page.blocks;
   const fileEntry = isFile ? pc.fs[filePath(tab.url)] : undefined;
 
-  function renderBlock(b: Block, i: number): React.ReactNode {
+  function renderBlock(b: Block, i: number, go: (url: string) => void = nav): React.ReactNode {
     switch (b.t) {
       case 'h1':
         return <h1 key={i}>{b.text}</h1>;
@@ -284,7 +387,7 @@ export default function Edge({ win, api }: { win: Win; api: Api }) {
                   onClick={(e) => {
                     e.preventDefault();
                     if (l.download) download(l.download);
-                    else if (l.url) nav(l.url);
+                    else if (l.url) go(l.url);
                   }}
                 >
                   {l.download ? '⬇ ' : ''}
@@ -307,7 +410,7 @@ export default function Edge({ win, api }: { win: Win; api: Api }) {
               onClick={(e) => {
                 e.preventDefault();
                 api.cmd('result', `${b.ad ? 'ad' : 'organic'}|${b.url}`);
-                nav(b.url);
+                go(b.url);
               }}
             >
               {b.title}
@@ -416,40 +519,107 @@ export default function Edge({ win, api }: { win: Win; api: Api }) {
     return all.split(f).length - 1;
   })();
 
+  const vertical = () => {
+    setEd((e) => ({ ...e, vertical: !e.vertical }));
+    api.cmd('verticalTabs', ed.vertical ? 'off' : 'on');
+  };
+  const tabMenu = (i: number, t: EdgeTab) => [
+    { label: 'New tab to the right', onClick: () => newTab() },
+    { label: 'Reload', onClick: () => refresh() },
+    { label: 'Duplicate tab', onClick: () => newTab(t.url) },
+    ...(pro
+      ? [
+          { label: t.pinned ? 'Unpin tab' : 'Pin tab', onClick: () => pinTab(i) },
+          { label: 'Add tab to new group', onClick: () => addGroup(i) },
+          ...(ed.groups ?? []).filter((g) => g.id !== t.group && ed.tabs.some((x) => x.group === g.id)).map((g) => ({ label: `Add tab to group: ${g.name || 'Unnamed'}`, onClick: () => (regroup((x, j) => (j === i ? { ...x, group: g.id, pinned: undefined } : x)), api.cmd('tabGroup', g.name)) })),
+          ...(t.group ? [{ label: 'Remove from group', onClick: () => regroup((x, j) => (j === i ? { ...x, group: undefined } : x)) }] : []),
+          { label: ed.vertical ? 'Turn off vertical tabs' : 'Turn on vertical tabs', onClick: vertical },
+        ]
+      : []),
+    { sep: true, label: '' },
+    { label: 'Close tab', onClick: () => closeTab(i) },
+    { label: 'Reopen closed tab', onClick: reopen, disabled: !pc.edge.closed.length },
+  ];
+  /** One tab, with the name of its group before the first tab in it. */
+  const tabEl = (t: EdgeTab, i: number) => {
+    const g = t.group ? ed.groups?.find((x) => x.id === t.group) : undefined;
+    const first = g && ed.tabs[i - 1]?.group !== t.group;
+    const title = `${pageFor(t.url).title}${t.split ? ` | ${pageFor(t.split).title}` : ''}`;
+    return (
+      <Fragment key={i}>
+        {first &&
+          (groupEdit === g.id ? (
+            <span className="eg-gedit" onClick={(e) => e.stopPropagation()}>
+              <input
+                autoFocus
+                aria-label="Group name"
+                placeholder="Name this group"
+                value={g.name}
+                onChange={(e) => patchGroup(g.id, { name: e.target.value })}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' || e.key === 'Escape') setGroupEdit(null);
+                  e.stopPropagation();
+                }}
+                onBlur={(e) => !e.currentTarget.parentElement?.contains(e.relatedTarget as Node) && setGroupEdit(null)}
+              />
+              {GROUP_COLORS.map((c) => (
+                <button key={c} type="button" className={g.color === c ? 'on' : ''} style={{ background: c }} aria-label={`Colour ${GROUP_COLORS.indexOf(c) + 1}`} onClick={() => patchGroup(g.id, { color: c })} />
+              ))}
+            </span>
+          ) : (
+            <button type="button" className="eg-group" style={{ background: g.color }} title="Click to collapse or expand, right-click to rename" onClick={() => patchGroup(g.id, { closed: !g.closed })} onContextMenu={(e) => api.menu(e, [{ label: 'Rename or recolour group', onClick: () => setGroupEdit(g.id) }, { label: 'Ungroup', onClick: () => regroup((x) => (x.group === g.id ? { ...x, group: undefined } : x)) }])}>
+              {g.name || 'Unnamed group'}
+            </button>
+          ))}
+        {!(g?.closed && i !== tabIdx) && (
+          <div
+            className={`eg-tab ${i === tabIdx ? 'on' : ''} ${t.pinned ? 'pin' : ''}`}
+            style={g ? { boxShadow: `inset 0 -2px ${g.color}` } : undefined}
+            role="tab"
+            title={pro ? title : undefined}
+            aria-selected={i === tabIdx}
+            onClick={() => setEd((e) => ({ ...e, tab: i }))}
+            onContextMenu={(e) => api.menu(e, tabMenu(i, t))}
+          >
+            <span className="eg-tabtitle">
+              {t.pinned ? '📌 ' : ''}
+              {title}
+            </span>
+            {!t.pinned && (
+              <button type="button" aria-label="Close tab" title="Close tab (Ctrl + W)" onClick={(e) => (e.stopPropagation(), closeTab(i))}>
+                ×
+              </button>
+            )}
+          </div>
+        )}
+      </Fragment>
+    );
+  };
+
   const shownUrl = tab.url === NEWTAB ? '' : tab.url;
   const secure = tab.url.startsWith('https://');
 
   return (
     <div className={`eg ${priv ? 'eg-private' : ''}`} onClick={() => setFly(null)}>
-      <div className="eg-tabs" role="tablist">
+      <div className="eg-tabs" role={pro && ed.vertical ? undefined : 'tablist'}>
         {priv && <span className="eg-privtag">InPrivate</span>}
-        {ed.tabs.map((t, i) => (
-          <div
-            key={i}
-            className={`eg-tab ${i === tabIdx ? 'on' : ''}`}
-            role="tab"
-            aria-selected={i === tabIdx}
-            onClick={() => setEd((e) => ({ ...e, tab: i }))}
-            onContextMenu={(e) =>
-              api.menu(e, [
-                { label: 'New tab to the right', onClick: () => newTab() },
-                { label: 'Reload', onClick: () => refresh() },
-                { label: 'Duplicate tab', onClick: () => newTab(t.url) },
-                { sep: true, label: '' },
-                { label: 'Close tab', onClick: () => closeTab(i) },
-                { label: 'Reopen closed tab', onClick: reopen, disabled: !pc.edge.closed.length },
-              ])
-            }
-          >
-            <span className="eg-tabtitle">{pageFor(t.url).title}</span>
-            <button type="button" aria-label="Close tab" title="Close tab (Ctrl + W)" onClick={(e) => (e.stopPropagation(), closeTab(i))}>
-              ×
-            </button>
-          </div>
-        ))}
-        <button type="button" className="eg-newtab-btn" aria-label="New tab" title="New tab (Ctrl + T)" onClick={() => newTab()}>
-          +
-        </button>
+        {pro && !priv && (
+          <button type="button" className={`eg-prof ${personal ? 'me' : ''}`} aria-label={`Profile: ${personal ? 'Personal' : 'Work'}`} onClick={(e) => (e.stopPropagation(), setFly(fly === 'profile' ? null : 'profile'))}>
+            {personal ? '🙂 Personal' : 'SS Work'}
+          </button>
+        )}
+        {pro && (
+          <button type="button" className="eg-tabact" aria-label="Tab actions menu" title="Tab actions" onClick={(e) => api.menu(e, [{ label: ed.vertical ? 'Turn off vertical tabs' : 'Turn on vertical tabs', onClick: vertical }, { label: 'Search tabs', onClick: () => setFly('tabs') }])}>
+            ▾
+          </button>
+        )}
+        {!(pro && ed.vertical) && ed.tabs.map(tabEl)}
+        {(!pro || !ed.vertical) && (
+          <button type="button" className="eg-newtab-btn" aria-label="New tab" title="New tab (Ctrl + T)" onClick={() => newTab()}>
+            +
+          </button>
+        )}
+        {pro && ed.vertical && <span className="eg-vtitle">{pageFor(tab.url).title}</span>}
       </div>
       <div className="eg-bar">
         <button type="button" aria-label="Back" title="Back (Alt + Left)" disabled={!tab.back.length} onClick={back}>
@@ -489,6 +659,23 @@ export default function Edge({ win, api }: { win: Win; api: Api }) {
         <button type="button" aria-label={favHere ? 'Edit favourite' : 'Add this page to favourites'} title="Add this page to favourites (Ctrl + D)" className={favHere ? 'on' : ''} onClick={(e) => (e.stopPropagation(), addFav())}>
           {favHere ? '★' : '☆'}
         </button>
+        {pro && (
+          <>
+            {!isFile && tab.url !== NEWTAB && (
+              <button type="button" aria-label="Immersive Reader" title="Enter Immersive Reader (F9)" className={reader ? 'on' : ''} onClick={toggleReader}>
+                📖
+              </button>
+            )}
+            {page.lang && (
+              <button type="button" aria-label="Translate" title="Show translate options" onClick={() => (setTab((t) => ({ ...t, translated: !t.translated })), !tab.translated && api.cmd('translate', tab.url))}>
+                文A
+              </button>
+            )}
+            <button type="button" aria-label="Split screen" title="Split screen" className={tab.split || splitPick ? 'on' : ''} onClick={() => (tab.split ? (setTab((t) => ({ ...t, split: undefined })), api.cmd('split', 'off')) : setSplitPick(!splitPick))}>
+              ◫
+            </button>
+          </>
+        )}
         <button type="button" aria-label="Favourites" title="Favourites (Ctrl + Shift + O)" onClick={(e) => (e.stopPropagation(), setFly(fly === 'favs' ? null : 'favs'))}>
           ⭐
         </button>
@@ -501,8 +688,8 @@ export default function Edge({ win, api }: { win: Win; api: Api }) {
       </div>
       {pc.edge.favBar && (
         <div className="eg-favbar" aria-label="Favourites bar">
-          {pc.edge.favs.filter((f) => f.bar).length ? (
-            pc.edge.favs
+          {favs.filter((f) => f.bar).length ? (
+            favs
               .filter((f) => f.bar)
               .map((f) => (
                 <button key={f.url} type="button" onClick={() => nav(f.url)}>
@@ -523,7 +710,50 @@ export default function Edge({ win, api }: { win: Win; api: Api }) {
           </button>
         </div>
       )}
-      <div className="eg-page" style={{ fontSize: `${(z / 100) * 14}px` }}>
+      <div className={pro ? 'eg-mid' : 'eg-mid0'}>
+      {pro && ed.vertical && (
+        <div className="eg-vtabs" role="tablist" aria-label="Vertical tabs">
+          {ed.tabs.map(tabEl)}
+          <button type="button" className="eg-newtab-btn" aria-label="New tab" onClick={() => newTab()}>
+            + New tab
+          </button>
+        </div>
+      )}
+      <div
+        className={`eg-page ${reader ? 'reader' : ''}`}
+        style={{ fontSize: `${((z / 100) * 14 * (reader ? 1.35 : 1)).toFixed(1)}px` }}
+        onContextMenu={(e) =>
+          pro &&
+          api.menu(e, [
+            { label: 'Back', disabled: !tab.back.length, onClick: back },
+            { label: 'Refresh', onClick: () => refresh() },
+            { sep: true, label: '' },
+            { label: 'Read aloud', onClick: readAloud },
+            { label: 'Web capture', onClick: () => setFly('capture') },
+            { label: 'Create QR code for this page', disabled: isFile || tab.url === NEWTAB, onClick: () => (setFly('qr'), api.cmd('qr', tab.url)) },
+          ])
+        }
+      >
+        {page.lang && pro && (
+          <div className="eg-trans" role="status">
+            {tab.translated ? `Translated from ${page.lang} to English` : `This page is in ${page.lang}.`}
+            <button type="button" onClick={() => (setTab((t) => ({ ...t, translated: !t.translated })), !tab.translated && api.cmd('translate', tab.url))}>
+              {tab.translated ? 'Show original' : 'Translate to English'}
+            </button>
+          </div>
+        )}
+        {(reader || (aloud !== null && !isFile)) && (
+          <div className="eg-readbar" role="toolbar" aria-label="Reading tools">
+            <button type="button" onClick={readAloud}>
+              {aloud === null ? '🔊 Read aloud' : '⏸ Stop reading'}
+            </button>
+            {reader && (
+              <button type="button" onClick={toggleReader}>
+                Exit Immersive Reader
+              </button>
+            )}
+          </div>
+        )}
         {isFile ? (
           <div className="eg-pdf">
             <div className="eg-pdfbar">
@@ -538,11 +768,57 @@ export default function Edge({ win, api }: { win: Win; api: Api }) {
               <button type="button" onClick={() => (setDialog({ k: 'print', printer: pc.settings.printer }), api.cmd('printDialog'))}>
                 🖨 Print
               </button>
+              {pro && fileEntry && (
+                <>
+                  <button type="button" aria-pressed={pen === 'hl'} className={pen === 'hl' ? 'on' : ''} onClick={() => setPen(pen === 'hl' ? null : 'hl')}>
+                    🖍 Highlight
+                  </button>
+                  <button type="button" aria-pressed={pen === 'note'} className={pen === 'note' ? 'on' : ''} onClick={() => setPen(pen === 'note' ? null : 'note')}>
+                    💬 Add comment
+                  </button>
+                  <button type="button" onClick={readAloud}>
+                    {aloud === null ? '🔊 Read aloud' : '⏸ Stop reading'}
+                  </button>
+                  <button type="button" disabled={!tab.marks} title="Save (Ctrl + S)" onClick={savePdf}>
+                    💾 Save
+                  </button>
+                  <span className="eg-small">{tab.marks ? 'Not saved' : pen ? 'Now click a line of text' : ''}</span>
+                </>
+              )}
             </div>
             {fileEntry ? (
               <div className="eg-pdfpage">
                 <h2>{baseName(filePath(tab.url)).replace(/\.pdf$/i, '')}</h2>
-                <p>{hl(fileEntry.body ?? 'This is a PDF document.')}</p>
+                {pro ? (
+                  (fileEntry.body ?? 'This is a PDF document.').split('\n').map((l, i) => {
+                    const m = marks.find((x) => x.line === i);
+                    return (
+                      <div key={i} className="eg-line">
+                        <p
+                          className={`${m?.hl ? 'hl' : ''} ${aloud === i ? 'said' : ''} ${pen ? 'pen' : ''}`}
+                          onClick={() => {
+                            if (pen === 'hl') markLine(i, { hl: !m?.hl });
+                            if (pen === 'note') setNoteAt({ line: i, text: m?.note ?? '' });
+                          }}
+                        >
+                          {hl(l)}
+                        </p>
+                        {noteAt?.line === i ? (
+                          <span className="eg-cmt">
+                            <input autoFocus aria-label="Comment" placeholder="Type a comment" value={noteAt.text} onChange={(e) => setNoteAt({ line: i, text: e.target.value })} onKeyDown={(e) => e.key === 'Enter' && (markLine(i, { note: noteAt.text.trim() || undefined }), setNoteAt(null), setPen(null))} />
+                            <button type="button" aria-label="Save comment" onClick={() => (markLine(i, { note: noteAt.text.trim() || undefined }), setNoteAt(null), setPen(null))}>
+                              ✓
+                            </button>
+                          </span>
+                        ) : (
+                          m?.note && <span className="eg-cmt">💬 {m.note}</span>
+                        )}
+                      </div>
+                    );
+                  })
+                ) : (
+                  <p>{hl(fileEntry.body ?? 'This is a PDF document.')}</p>
+                )}
               </div>
             ) : (
               <p className="eg-missing">This file can’t be found. It may have been moved or deleted.</p>
@@ -554,7 +830,11 @@ export default function Edge({ win, api }: { win: Win; api: Api }) {
             <p>Check that the web address {host} is spelt correctly. In the practice web, try a search instead.</p>
           </div>
         ) : (
-          <div className={`eg-site ${host.includes('bing.com') ? 'eg-serp' : ''}`}>{blocks.map(renderBlock)}</div>
+          <div className={`eg-site ${host.includes('bing.com') ? 'eg-serp' : ''}`}>
+            {page.clutter && !reader && <div className="eg-clutter">{page.clutter[0]}</div>}
+            {blocks.map((b, i) => (aloud === null ? renderBlock(b, i) : <div key={i} className={aloud === i ? 'said' : undefined}>{renderBlock(b, i)}</div>))}
+            {page.clutter && !reader && page.clutter.slice(1).map((c) => <div key={c} className="eg-clutter">{c}</div>)}
+          </div>
         )}
         {page.cookies && !cookieChoice && (
           <div className="eg-cookies" role="dialog" aria-label="Cookies">
@@ -583,16 +863,84 @@ export default function Edge({ win, api }: { win: Win; api: Api }) {
         )}
       </div>
 
+      {pro && splitPick && !tab.split && (
+        <SplitPicker
+          tabs={ed.tabs.filter((_, i) => i !== tabIdx)}
+          onPick={(url) => {
+            setTab((t) => ({ ...t, split: url }));
+            setSplitPick(false);
+            api.cmd('split', url);
+          }}
+        />
+      )}
+      {pro && tab.split && (
+        <div className="eg-page eg-split" aria-label={`Split screen: ${pageFor(tab.split).title}`}>
+          <div className="eg-splitbar">
+            <span>{pageFor(tab.split).title}</span>
+            <button type="button" aria-label="Close split screen" onClick={() => (setTab((t) => ({ ...t, split: undefined })), api.cmd('split', 'off'))}>
+              ×
+            </button>
+          </div>
+          <div className="eg-site">
+            {tab.split.startsWith('file://') ? <p>{pc.fs[filePath(tab.split)]?.body ?? 'This is a PDF document.'}</p> : pageFor(tab.split).blocks.map((b, i) => renderBlock(b, i, (url) => setTab((t) => ({ ...t, split: url }))))}
+          </div>
+        </div>
+      )}
+      </div>
+
       {fly && (
         <div className={`eg-fly eg-fly-${fly}`} onClick={(e) => e.stopPropagation()}>
+          {fly === 'profile' && (
+            <>
+              <h3>Profiles</h3>
+              <button type="button" className="eg-flyitem" onClick={() => openProfile(false)}>
+                {personal ? '' : '✓ '}Work · sam.silva@factory.example
+              </button>
+              <button type="button" className="eg-flyitem" onClick={() => openProfile(true)}>
+                {personal ? '✓ ' : ''}Personal
+              </button>
+              <p className="eg-small">Each profile has its own favourites, passwords and history.</p>
+            </>
+          )}
+          {fly === 'tabs' && (
+            <TabSearch
+              tabs={ed.tabs}
+              closed={pc.edge.closed}
+              onPick={(i) => (setEd((e) => ({ ...e, tab: i })), api.cmd('tabSearch', ed.tabs[i].url), setFly(null))}
+              onReopen={(t) => {
+                api.set((p) => ({ ...p, edge: { ...p.edge, closed: p.edge.closed.filter((x) => x !== t) } }));
+                setEd((e) => ({ ...e, tabs: [...e.tabs, { ...t, group: undefined }], tab: e.tabs.length }));
+                api.cmd('tabSearch', t.url);
+                setFly(null);
+              }}
+              onClose={() => setFly(null)}
+            />
+          )}
+          {fly === 'capture' && (
+            <div className="eg-cap">
+              <button type="button" onClick={() => capture(false)}>
+                ▭ Capture area
+              </button>
+              <button type="button" onClick={() => capture(true)}>
+                ⇕ Capture full page
+              </button>
+            </div>
+          )}
+          {fly === 'qr' && (
+            <div className="eg-qr">
+              <h3>Scan the QR code</h3>
+              <Qr seed={tab.url} size={150} />
+              <p className="eg-small">{tab.url}</p>
+            </div>
+          )}
           {fly === 'favs' && (
             <>
               <h3>Favourites</h3>
               <button type="button" className="eg-flylink" onClick={toggleBar}>
                 {pc.edge.favBar ? 'Hide' : 'Show'} favourites bar (Ctrl + Shift + B)
               </button>
-              {pc.edge.favs.length ? (
-                pc.edge.favs.map((f) => (
+              {favs.length ? (
+                favs.map((f) => (
                   <button key={f.url} type="button" className="eg-flyitem" onClick={() => nav(f.url)}>
                     ☆ {f.title}
                   </button>
@@ -605,7 +953,7 @@ export default function Edge({ win, api }: { win: Win; api: Api }) {
           {fly === 'history' && (
             <>
               <h3>History</h3>
-              {pc.edge.history.length ? (
+              {!personal && pc.edge.history.length ? (
                 pc.edge.history.slice(0, 15).map((h, i) => (
                   <button key={i} type="button" className="eg-flyitem" onClick={() => nav(h.url)}>
                     {h.title}
@@ -692,6 +1040,12 @@ export default function Edge({ win, api }: { win: Win; api: Api }) {
                   ['Downloads', 'Ctrl+J', () => setFly('downloads')],
                   ['Print', 'Ctrl+P', () => keyRef.current('Ctrl+P')],
                   ['Find on page', 'Ctrl+F', () => keyRef.current('Ctrl+F')],
+                  ...(pro
+                    ? ([
+                        ['Web capture', 'Ctrl+Shift+S', () => setFly('capture')],
+                        ['Read aloud', 'Ctrl+Shift+U', readAloud],
+                      ] as [string, string, () => void][])
+                    : []),
                   ['Clear browsing data', 'Ctrl+Shift+Delete', () => keyRef.current('Ctrl+Shift+Delete')],
                 ] as [string, string, () => void][]
               ).map(([l, k, f]) => (

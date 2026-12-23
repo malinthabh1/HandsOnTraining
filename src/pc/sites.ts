@@ -32,6 +32,11 @@ export interface Page {
   scam?: boolean;
   /** Not found */
   missing?: boolean;
+  /** A page in another language: its English version, for Translate */
+  lang?: string;
+  english?: Block[];
+  /** Adverts and menus around the article, which Immersive Reader removes */
+  clutter?: string[];
 }
 
 export const INTRANET = 'https://intranet.factory.example';
@@ -44,6 +49,10 @@ export const SCAM = 'https://pc-support-alert.example/warning';
 export const MANUALS_AD = 'https://fastmanuals-download.xyz/sewing';
 export const MAKER = 'https://support.stitchmaster.example/manuals';
 export const NEWTAB = 'edge://newtab';
+export const OUTPUT = `${INTRANET}/output/november`;
+export const TARGETS = `${INTRANET}/targets/december`;
+export const ARTICLE = 'https://www.stitchnews.example/line-balancing';
+export const NEEDLES_DE = 'https://www.nadelwerk.example/nadeln';
 
 export const MANUAL: DownloadSpec = { name: 'Machine manual.pdf', size: 2458, body: 'StitchMaster SM-900 lockstitch machine: threading, needle sizes, oiling and safety.' };
 export const SAFETY_PDF: DownloadSpec = { name: 'Safety procedures.pdf', size: 860, body: 'Factory safety procedures: fire exits, first aid, chemical handling.' };
@@ -51,6 +60,9 @@ export const PRICES: DownloadSpec = { name: 'Supplier price list.xlsx', size: 18
 export const PHOTOS: DownloadSpec = { name: 'Training photos.zip', size: 34816 };
 export const MAKER_MANUAL: DownloadSpec = { name: 'SM-900 user manual.pdf', size: 3120, body: 'StitchMaster SM-900 user manual from the maker: setting up, threading, maintenance.' };
 export const DOWNLOADER: DownloadSpec = { name: 'ManualDownloader_setup.exe', size: 5400, risky: true };
+
+/** The address Edge shows for a file on this computer. */
+export const fileUrl = (path: string) => `file:///${encodeURIComponent(path).replace(/%2F/g, '/')}`;
 
 /** Is this text a web address rather than a search? */
 export const looksLikeUrl = (s: string) => /^(https?:\/\/|edge:\/\/|file:\/\/)/i.test(s.trim()) || (/^[^\s]+\.[a-z]{2,}(\/\S*)?$/i.test(s.trim()) && !s.includes(' '));
@@ -132,6 +144,50 @@ export function pageFor(url: string): Page {
           { t: 'h1', text: 'IT help' },
           { t: 'p', text: 'Message the IT Help Desk in Teams. Say what you were doing, paste a screenshot of the error, and say whether others have the same problem.' },
           { t: 'note', text: 'IT will never ask for your password or a sign-in code.' },
+        ],
+      };
+    case strip(OUTPUT):
+      return {
+        title: 'November output - Factory intranet',
+        blocks: [
+          { t: 'h1', text: 'November output by line' },
+          { t: 'p', text: 'L01: 97% of target. L02: 85% of target, held back by two needle guard faults. L03: 101% of target.' },
+          { t: 'p', text: 'Total output: 58,240 pieces.' },
+        ],
+      };
+    case strip(TARGETS):
+      return {
+        title: 'December targets - Factory intranet',
+        blocks: [
+          { t: 'h1', text: 'December targets by line' },
+          { t: 'p', text: 'L01: 1,220 pieces a day. L02: 1,150 pieces a day until the new guards are fitted. L03: 1,040 pieces a day.' },
+          { t: 'p', text: 'Total target: 60,000 pieces.' },
+        ],
+      };
+    case strip(ARTICLE):
+      return {
+        title: 'Line balancing in five steps - Stitch News',
+        clutter: ['SUBSCRIBE NOW: 50% off!', 'You won’t believe these sewing hacks', 'Sponsored: Win a new machine'],
+        blocks: [
+          { t: 'h1', text: 'Line balancing in five steps' },
+          { t: 'p', text: 'A balanced line gives every operator about the same amount of work, so pieces flow without piling up.' },
+          { t: 'p', text: 'Time each operation, find the slowest one, and share its work before you ask anyone to go faster.' },
+          { t: 'p', text: 'Check again after a week: people get quicker, and the slowest step moves somewhere else.' },
+        ],
+      };
+    case strip(NEEDLES_DE):
+      return {
+        title: 'Nadelgrößen - Nadelwerk',
+        lang: 'German',
+        blocks: [
+          { t: 'h1', text: 'Die richtige Nadelgröße' },
+          { t: 'p', text: 'Wechseln Sie die Nadel nach acht Stunden Nähzeit.' },
+          { t: 'p', text: 'Größe 60 bis 75 für feine Stoffe, 80 bis 90 für Baumwolle, 100 bis 110 für Jeans.' },
+        ],
+        english: [
+          { t: 'h1', text: 'The right needle size' },
+          { t: 'p', text: 'Change the needle after eight hours of sewing.' },
+          { t: 'p', text: 'Size 60 to 75 for fine fabrics, 80 to 90 for cotton, 100 to 110 for denim.' },
         ],
       };
     case strip(OFFICE):

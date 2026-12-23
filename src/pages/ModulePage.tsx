@@ -327,7 +327,7 @@ export default function ModulePage({ mod: modEn, progress, update, resets }: Pro
               canUndo={undoStack.current.length > 0}
               canRedo={redoStack.current.length > 0}
               ribbonHost={ribbonHost}
-              title={t('Computer {n} practice', { n: mod.num })}
+              title={t(`${numLabel(mod)} practice`, { n: mod.num })}
             />
           ) : isPa ? (
             <PaEditor

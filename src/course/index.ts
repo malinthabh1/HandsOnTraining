@@ -43,6 +43,12 @@ import pi3 from './pi3';
 import pi4 from './pi4';
 import pi5 from './pi5';
 import pi6 from './pi6';
+import di1 from './di1';
+import di2 from './di2';
+import di3 from './di3';
+import di4 from './di4';
+import di5 from './di5';
+import di6 from './di6';
 import type { AnyModule, CourseModule, PaModule, PbiModule, PcModule, PptModule, WordModule } from './types';
 import word1 from './word1';
 import word2 from './word2';
@@ -66,9 +72,10 @@ export const PPTI: PptModule[] = [pi1, pi2, pi3, pi4, pi5, pi6];
 export const PBI: PbiModule[] = [pbi1, pbi2, pbi3, pbi4, pbi5, pbi6, pbi7];
 export const PA: PaModule[] = [pa1, pa2, pa3, pa4, pa5, pa6, pa7];
 export const PC: PcModule[] = [pc1, pc2, pc3, pc4, pc5, pc6];
-export const COURSE: AnyModule[] = [...PC, ...BASICS, ...ADVANCED, ...WORD, ...WORDI, ...PPT, ...PPTI, ...PBI, ...PA];
+export const PCI: PcModule[] = [di1, di2, di3, di4, di5, di6];
+export const COURSE: AnyModule[] = [...PC, ...PCI, ...BASICS, ...ADVANCED, ...WORD, ...WORDI, ...PPT, ...PPTI, ...PBI, ...PA];
 
-export type CourseId = 'pc' | 'basics' | 'advanced' | 'word' | 'wordi' | 'ppt' | 'ppti' | 'pbi' | 'pa';
+export type CourseId = 'pc' | 'pci' | 'basics' | 'advanced' | 'word' | 'wordi' | 'ppt' | 'ppti' | 'pbi' | 'pa';
 
 /** The courses, each with its own page (#/basics, #/advanced, #/word) under the common home page. */
 /** The Office app a course practises: sets its colour and icon. */
@@ -92,6 +99,15 @@ export const COURSES: { id: CourseId; app: AppId; level: 'Beginner' | 'Intermedi
     blurb: 'Five modules and a final project: Windows, files and folders, the web, and staying safe online.',
     mark: '⊞',
     modules: PC,
+  },
+  {
+    id: 'pci',
+    app: 'pc',
+    level: 'Intermediate',
+    title: 'Computer Skills Intermediate',
+    blurb: 'Five modules and a final project: work faster, files like a pro, Edge power tools, a healthy PC and security.',
+    mark: '⧉',
+    modules: PCI,
   },
   { id: 'basics', app: 'excel', level: 'Beginner', title: 'Excel Basics', blurb: 'Seven modules: from moving around the grid to a finished report.', mark: '=SUM()', modules: BASICS },
   {
@@ -177,6 +193,7 @@ const NUM_LABEL: Record<CourseId, string> = {
   pbi: 'Power BI {n}',
   pa: 'Power Apps {n}',
   pc: 'Computer {n}',
+  pci: 'Computer Intermediate {n}',
 };
 export const numLabel = (m: AnyModule) => NUM_LABEL[courseOf(m)];
 

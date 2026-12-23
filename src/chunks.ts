@@ -25,7 +25,7 @@ export function prefetchFor(course: string | undefined) {
     else if (course === 'ppt' || course === 'ppti') quiet(loadPptEditor());
     else if (course === 'pbi') quiet(loadPbiEditor());
     else if (course === 'pa') quiet(loadPaEditor());
-    else if (course === 'pc') quiet(loadPcEditor());
+    else if (course === 'pc' || course === 'pci') quiet(loadPcEditor());
     else if (course === 'basics' || course === 'advanced') quiet(loadGrid());
   });
 }

@@ -4,7 +4,7 @@
  * the clipboard. Everything a task's check needs is in PcState, so it survives a page refresh.
  */
 
-export type AppKey = 'explorer' | 'edge' | 'settings' | 'teams' | 'notepad' | 'word' | 'excel' | 'powerpoint' | 'outlook' | 'photos' | 'calculator' | 'snip';
+export type AppKey = 'explorer' | 'edge' | 'settings' | 'teams' | 'notepad' | 'word' | 'excel' | 'powerpoint' | 'outlook' | 'photos' | 'calculator' | 'snip' | 'taskmgr' | 'security';
 
 export const APP_INFO: Record<AppKey, { name: string; color: string; glyph: string; search: string[] }> = {
   explorer: { name: 'File Explorer', color: '#e8b33c', glyph: '📁', search: ['file explorer', 'explorer', 'files', 'folder'] },
@@ -19,10 +19,15 @@ export const APP_INFO: Record<AppKey, { name: string; color: string; glyph: stri
   photos: { name: 'Photos', color: '#0b7a75', glyph: '🖼', search: ['photos', 'pictures', 'images'] },
   calculator: { name: 'Calculator', color: '#3a3a3a', glyph: '=', search: ['calculator', 'calc'] },
   snip: { name: 'Snipping Tool', color: '#c239b3', glyph: '✂', search: ['snipping tool', 'snip', 'screenshot'] },
+  taskmgr: { name: 'Task Manager', color: '#1a7f9c', glyph: '📊', search: ['task manager', 'processes', 'startup apps'] },
+  security: { name: 'Windows Security', color: '#0067c0', glyph: '🛡', search: ['windows security', 'security', 'defender', 'antivirus', 'virus', 'firewall'] },
 };
 
 /** All apps, in Start's All list order. */
 export const ALL_APPS: AppKey[] = ['calculator', 'edge', 'excel', 'explorer', 'notepad', 'outlook', 'photos', 'powerpoint', 'settings', 'snip', 'teams', 'word'];
+
+/** The apps on this computer: Computer Skills Intermediate adds Task Manager and Windows Security. */
+export const appsOf = (pc: PcState): AppKey[] => (pc.pro ? [...ALL_APPS.slice(0, -2), 'taskmgr', 'teams', 'security', 'word'] : ALL_APPS);
 
 /* ---------------------------------------------------------------- files */
 
@@ -42,6 +47,22 @@ export interface Entry {
   body?: string;
   /** A file that can't be opened (to practise reporting an error) */
   broken?: boolean;
+  /** Hidden item: shown only with View › Show › Hidden items */
+  hidden?: boolean;
+  /** Earlier versions kept by OneDrive, newest first */
+  versions?: { at: string; by: string; body: string }[];
+  /** Who can open a OneDrive file, besides the owner */
+  access?: { who: string; can: 'edit' | 'view'; outside?: boolean }[];
+  /** Highlights and comments saved in a PDF, by line */
+  marks?: PdfMark[];
+  /** Malware a scan would find */
+  threat?: string;
+}
+
+export interface PdfMark {
+  line: number;
+  hl?: boolean;
+  note?: string;
 }
 
 /** Paths use / and start at a root: Desktop, Downloads, OneDrive, Pictures, USB Drive (E:). */
@@ -110,6 +131,9 @@ export const FILE_TYPES: Record<string, { type: string; app: AppKey | 'zip' | 'p
   '.jpg': { type: 'JPG File', app: 'photos' },
   '.png': { type: 'PNG File', app: 'photos' },
   '.zip': { type: 'Compressed (zipped) Folder', app: 'zip' },
+  '.7z': { type: 'Compressed Archive Folder', app: 'zip' },
+  '.tar': { type: 'Compressed Archive Folder', app: 'zip' },
+  '.mp4': { type: 'MP4 File', app: 'photos' },
   '.txt': { type: 'Text Document', app: 'notepad' },
   '.exe': { type: 'Application', app: 'exe' },
 };
@@ -181,13 +205,32 @@ export interface EdgeTab {
   zoom?: number;
   /** A search typed in Ctrl + F */
   find?: string;
+  pinned?: boolean;
+  /** Tab group (an id in the window's groups) */
+  group?: number;
+  /** Split screen: the page on the right */
+  split?: string;
+  /** Page translated into English */
+  translated?: boolean;
+  /** Highlights and comments not saved yet, by line of the PDF */
+  marks?: PdfMark[];
 }
+
+export interface TabGroup {
+  id: number;
+  name: string;
+  color: string;
+  closed?: boolean;
+}
+
+/** Where a window is snapped: a half or a quarter (top left, top right, bottom left, bottom right). */
+export type Zone = 'left' | 'right' | 'tl' | 'tr' | 'bl' | 'br';
 
 export interface Win {
   id: number;
   app: AppKey;
   state: WinState;
-  snap: null | 'left' | 'right';
+  snap: null | Zone;
   /** Position in desktop pixels (the desktop is DESK_W × DESK_H) */
   x: number;
   y: number;
@@ -199,10 +242,14 @@ export interface Win {
   /** Was maximised when minimised */
   wasMax?: boolean;
   ex?: { tabs: ExTab[]; tab: number; sel: string[]; search: string };
-  edge?: { tabs: EdgeTab[]; tab: number; private?: boolean };
+  edge?: { tabs: EdgeTab[]; tab: number; private?: boolean; personal?: boolean; vertical?: boolean; groups?: TabGroup[] };
   /** A file opened in Word, Excel, Photos, Notepad… */
   file?: string;
   settings?: { page: string };
+  /** Which virtual desktop it's on (0 is the first) */
+  desk?: number;
+  /** Not responding */
+  frozen?: boolean;
 }
 
 export const DESK_W = 1280;
@@ -211,7 +258,10 @@ export const TASKBAR_H = 48;
 
 /* ---------------------------------------------------------------- the rest */
 
-export type Clip = { kind: 'files'; op: 'copy' | 'cut'; paths: string[] } | { kind: 'image'; shows: string[]; at: string } | { kind: 'text'; text: string };
+export type Clip = ({ kind: 'files'; op: 'copy' | 'cut'; paths: string[] } | { kind: 'image'; shows: string[]; at: string } | { kind: 'text'; text: string }) & { pinned?: boolean };
+
+/** Add to clipboard history: ten items are kept, and pinned ones always stay. */
+export const addClip = (h: Clip[], c: Clip): Clip[] => [c, ...h].filter((x, i) => x.pinned || i < 10);
 
 export interface Download {
   id: number;
@@ -231,6 +281,94 @@ export interface ChatMsg {
   image?: string[];
   at: string;
 }
+
+export interface Mail {
+  id: string;
+  from: string;
+  addr: string;
+  subject: string;
+  at: string;
+  body: string[];
+  /** A button or link in the message, and where it really goes */
+  link?: { text: string; url: string };
+  /** The message shows a QR code */
+  qr?: boolean;
+  state?: 'reported' | 'deleted' | 'safe';
+}
+
+/** What Computer Skills Intermediate adds to the computer. */
+export interface Pro {
+  /** The virtual desktop on screen, and the desktops' names */
+  desk: number;
+  desks: string[];
+  /** Windows arranged together with Snap */
+  group: number[];
+  focus: number | null;
+  dnd: boolean;
+  dndHours: boolean;
+  /** Apps whose notifications are off */
+  notifOff: string[];
+  shake: boolean;
+  project: 'pc' | 'duplicate' | 'extend' | 'second';
+  captions: boolean;
+  /** Magnifier, in % (100 = off) */
+  zoom: number;
+  textSize: number;
+  pane: null | 'preview' | 'details';
+  hidden: boolean;
+  groupBy: null | 'type' | 'modified';
+  startup: Record<string, boolean>;
+  sense: boolean;
+  /** Temporary files, in MB */
+  temp: number;
+  repaired: string[];
+  printers: string[];
+  activeHours: null | [number, number];
+  restartAt: string | null;
+  hello: boolean;
+  dynamicLock: boolean;
+  screenOff: number;
+  firewall: boolean;
+  smartscreen: boolean;
+  /** Sign-in requests still to come after this one */
+  mfaLeft: number;
+  mail: Mail[];
+  /** A stranger's chat in Teams, pretending to be IT */
+  caller: null | 'open' | 'blocked';
+}
+
+export const emptyPro = (): Pro => ({
+  desk: 0,
+  desks: ['Desktop 1'],
+  group: [],
+  focus: null,
+  dnd: false,
+  dndHours: false,
+  notifOff: [],
+  shake: false,
+  project: 'pc',
+  captions: false,
+  zoom: 100,
+  textSize: 100,
+  pane: null,
+  hidden: false,
+  groupBy: null,
+  startup: { 'Microsoft Teams': true, OneDrive: true, 'Windows Security notification icon': true, 'Music Player': true, 'Game Launcher': true },
+  sense: false,
+  temp: 6480,
+  repaired: [],
+  printers: ['Floor 2 printer', 'Microsoft Print to PDF'],
+  activeHours: null,
+  restartAt: null,
+  hello: false,
+  dynamicLock: false,
+  screenOff: 30,
+  firewall: true,
+  smartscreen: true,
+  mfaLeft: 0,
+  mail: [],
+  caller: null,
+});
 
 export interface PcState {
   /** off: powered off; lock: lock screen; pin: PIN entry; desktop: signed in */
@@ -281,6 +419,8 @@ export interface PcState {
   notifs: { id: number; text: string; app: string; at: string }[];
   /** Virtual desktops made in Task view */
   desktops: number;
+  /** Set on Computer Skills Intermediate computers */
+  pro?: Pro;
 }
 
 export const PIN = '1234';
@@ -337,24 +477,35 @@ export function newWin(pc: PcState, app: AppKey, extra: Partial<Win> = {}): PcSt
     state: 'normal',
     snap: null,
     x: 120 + (n % 5) * 36,
-    y: 40 + (n % 5) * 30,
+    y: Math.min(40 + (n % 5) * 30, DESK_H - TASKBAR_H - h),
     w,
     h,
     z: pc.zTop + 1,
+    ...(pc.pro ? { desk: pc.pro.desk } : {}),
     ...extra,
   };
   return { ...pc, wins: [...pc.wins, win], nextId: pc.nextId + 1, zTop: pc.zTop + 1 };
 }
 
+/** Whether a window is on the virtual desktop on screen. */
+export const onDesk = (pc: PcState, w: Win) => !pc.pro || (w.desk ?? 0) === pc.pro.desk;
+
+/** The part of the screen a snapped window fills. */
+export function zoneRect(z: Zone) {
+  const H = DESK_H - TASKBAR_H;
+  const half = z === 'left' || z === 'right';
+  return { x: z === 'left' || z === 'tl' || z === 'bl' ? 0 : DESK_W / 2, y: z === 'bl' || z === 'br' ? H / 2 : 0, w: DESK_W / 2, h: half ? H : H / 2 };
+}
+
 export const topWin = (pc: PcState): Win | undefined =>
-  pc.wins.filter((w) => w.state !== 'min').reduce<Win | undefined>((a, w) => (!a || w.z > a.z ? w : a), undefined);
+  pc.wins.filter((w) => w.state !== 'min' && onDesk(pc, w)).reduce<Win | undefined>((a, w) => (!a || w.z > a.z ? w : a), undefined);
 
 export const winTitle = (w: Win): string => {
   if (w.app === 'explorer') {
     const t = w.ex?.tabs[w.ex.tab];
     return t ? folderLabel(t.path) : 'File Explorer';
   }
-  if (w.file) return `${baseName(w.file)} - ${APP_INFO[w.app].name}`;
+  if (w.file) return `${baseName(w.file)} - ${APP_INFO[w.app].name}${w.frozen ? ' (Not Responding)' : ''}`;
   return APP_INFO[w.app].name;
 };
 
@@ -367,3 +518,6 @@ export function folderLabel(p: string): string {
   if (p === 'OneDrive') return 'OneDrive';
   return baseName(p);
 }
+
+/** Every tile in Windows Security shows a green tick. */
+export const allGreen = (pc: PcState) => pc.settings.protection && !!pc.pro?.firewall && !!pc.pro?.smartscreen;

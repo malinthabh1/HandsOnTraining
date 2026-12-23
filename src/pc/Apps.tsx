@@ -6,6 +6,8 @@
 import { useEffect, useRef, useState } from 'react';
 import type { Api } from './ctx';
 import { APP_INFO, baseName, NOW, type ChatMsg, type PcState, type Win } from './model';
+import { setPro } from './ProDesk';
+import SettingsPro, { isProPage, proHit, proTitle } from './SettingsPro';
 
 /* ---------------------------------------------------------------- Settings */
 
@@ -18,6 +20,9 @@ const NAV: [string, string, string][] = [
   ['privacy', 'Privacy & security', '🛡'],
   ['update', 'Windows Update', '⟳'],
 ];
+
+/** Settings on a Computer Skills Intermediate computer also has Apps and Accounts. */
+const PRO_NAV: typeof NAV = [...NAV.slice(0, 4), ['apps', 'Apps', '▦'], ['accounts', 'Accounts', '👤'], ...NAV.slice(4)];
 
 const PAGE_TITLE: Record<string, string> = {
   system: 'System',
@@ -32,6 +37,8 @@ const PAGE_TITLE: Record<string, string> = {
   'privacy/security': 'Privacy & security › Windows Security',
   update: 'Windows Update',
 };
+
+export const pageTitle = (p: string) => PAGE_TITLE[p] ?? proTitle(p) ?? 'Settings';
 
 const SPEAKERS = ['Speakers (Realtek Audio)', 'Headphones (USB Headset)'];
 const MICS = ['Microphone Array (Realtek Audio)', 'Headset microphone (USB Headset)'];
@@ -50,6 +57,7 @@ export function SettingsApp({ win, api }: { win: Win; api: Api }) {
   const { pc } = api;
   const s = pc.settings;
   const page = win.settings?.page ?? 'system';
+  const proPage = !!pc.pro && isProPage(page);
   const [q, setQ] = useState('');
   const go = (p: string) => {
     api.set((x) => ({ ...x, wins: x.wins.map((w) => (w.id === win.id ? { ...w, settings: { page: p } } : w)) }));
@@ -79,6 +87,8 @@ export function SettingsApp({ win, api }: { win: Win; api: Api }) {
   );
   const search = (t: string) => {
     const v = t.toLowerCase();
+    const more = pc.pro ? proHit(v) : null;
+    if (more) return go(more);
     const hit = /display|scale|text size|brightness|night/.test(v)
       ? 'system/display'
       : /sound|volume|micro|speaker/.test(v)
@@ -118,15 +128,16 @@ export function SettingsApp({ win, api }: { win: Win; api: Api }) {
             if (e.key === 'Enter' && q.trim()) search(q);
           }}
         />
-        {NAV.map(([k, l, i]) => (
+        {(pc.pro ? PRO_NAV : NAV).map(([k, l, i]) => (
           <button key={k} type="button" className={page.split('/')[0] === k ? 'on' : ''} onClick={() => go(k)}>
             <span aria-hidden>{i}</span> {l}
           </button>
         ))}
       </aside>
       <main className="st-main">
-        <h2>{PAGE_TITLE[page] ?? 'Settings'}</h2>
-        {page === 'system' && (
+        <h2>{pageTitle(page)}</h2>
+        {proPage && <SettingsPro page={page} api={api} go={go} row={row} link={link} />}
+        {page === 'system' && !proPage && (
           <>
             {link('Display', 'Monitors, brightness, night light, scale', 'system/display')}
             {link('Sound', 'Volume levels, output, input, sound devices', 'system/sound')}
@@ -185,7 +196,7 @@ export function SettingsApp({ win, api }: { win: Win; api: Api }) {
             {link('Printers & scanners', 'Preferences, troubleshoot', 'bluetooth/printers')}
           </>
         )}
-        {page === 'bluetooth/printers' && (
+        {page === 'bluetooth/printers' && !proPage && (
           <>
             {PRINTERS.map((p) =>
               row(
@@ -204,7 +215,7 @@ export function SettingsApp({ win, api }: { win: Win; api: Api }) {
           </>
         )}
         {page === 'personal' && <p className="st-note">Background, colours and themes may be set by IT on work computers.</p>}
-        {page === 'accessibility' && (
+        {page === 'accessibility' && !proPage && (
           <>
             {row('Text size', 'Make text bigger: System › Display › Scale', <button type="button" onClick={() => go('system/display')}>Open</button>)}
             {row('Magnifier', 'Windows + Plus zooms in', <span />)}
@@ -217,14 +228,14 @@ export function SettingsApp({ win, api }: { win: Win; api: Api }) {
             {row('Location', 'Managed by your organisation', <span />)}
           </>
         )}
-        {page === 'privacy/security' && (
+        {page === 'privacy/security' && !proPage && (
           <>
             <div className={`st-status ${s.protection ? 'ok' : 'bad'}`}>{s.protection ? '✓ Your device is being protected.' : '✕ Real-time protection is off, leaving your device vulnerable.'}</div>
             {row('Real-time protection', 'Finds and stops malware from installing or running on your device', <Toggle on={s.protection} label="Real-time protection" onChange={(v) => put('protection', v)} />)}
             {row('Firewall & network protection', 'On', <span />)}
           </>
         )}
-        {page === 'update' &&
+        {page === 'update' && !proPage &&
           (s.updates === 'pending' ? (
             <>
               <div className="st-status warn">⟳ Restart required</div>
@@ -249,18 +260,29 @@ export const CHATS: { id: string; name: string; note: string }[] = [
   { id: 'rania', name: 'Rania Fernando', note: 'Production planner' },
 ];
 
+/** A stranger's chat that pretends to be IT (Computer Skills Intermediate). */
+const CALLER = { id: 'caller', name: 'IT Support (External)', note: 'helpdesk@micros0ft-support.com' };
+const CALLER_SAYS: ChatMsg[] = [
+  { from: 'IT Support (External)', text: 'Hello, this is IT Support. We found a problem with your account.', at: NOW },
+  { from: 'IT Support (External)', text: 'Please send me the 6-digit code on your phone now, or your account will be locked.', at: NOW },
+];
+
 export function Teams({ win, api }: { win: Win; api: Api }) {
   const { pc } = api;
   const [chat, setChat] = useState('it');
   const [text, setText] = useState('');
   const [image, setImage] = useState<string[] | null>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
-  const msgs: ChatMsg[] = pc.teams.chats[chat] ?? [];
+  const caller = pc.pro?.caller;
+  const chats = caller ? [CALLER, ...CHATS] : CHATS;
+  const msgs: ChatMsg[] = [...(chat === CALLER.id ? CALLER_SAYS : []), ...(pc.teams.chats[chat] ?? [])];
+  const blocked = chat === CALLER.id && caller === 'blocked';
 
   function send() {
     if (!text.trim() && !image) return;
+    if (chat === CALLER.id) api.cmd('callerReply', text.trim());
     const mine: ChatMsg = { from: 'me', text: text.trim(), ...(image ? { image } : {}), at: NOW };
-    const reply: ChatMsg | null = chat === 'it' ? { from: 'IT Help Desk', text: image ? 'Thanks Sam, the screenshot helps. Ticket 4821 is open and we’ll look at it shortly.' : 'Thanks Sam. Can you send a screenshot of what you see? Windows + Shift + S, then Ctrl + V here.', at: NOW } : null;
+    const reply: ChatMsg | null = chat === 'it' ? { from: 'IT Help Desk', text: caller === 'blocked' && !image ? 'Thanks Sam. That wasn’t us: we never ask for codes. We’ll warn everyone.' : image ? 'Thanks Sam, the screenshot helps. Ticket 4821 is open and we’ll look at it shortly.' : 'Thanks Sam. Can you send a screenshot of what you see? Windows + Shift + S, then Ctrl + V here.', at: NOW } : null;
     api.set((p) => ({ ...p, teams: { chats: { ...p.teams.chats, [chat]: [...(p.teams.chats[chat] ?? []), mine, ...(reply ? [reply] : [])] } } }));
     api.cmd('teamsSend', `${chat}|${image ? 'image' : 'text'}|${text.trim()}`);
     setText('');
@@ -287,12 +309,12 @@ export function Teams({ win, api }: { win: Win; api: Api }) {
     return () => api.onKeys(win.id, null);
   }, [win.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const name = CHATS.find((c) => c.id === chat)?.name ?? '';
+  const name = chats.find((c) => c.id === chat)?.name ?? '';
   return (
     <div className="tm">
       <aside className="tm-list">
         <h3>Chat</h3>
-        {CHATS.map((c) => (
+        {chats.map((c) => (
           <button key={c.id} type="button" className={chat === c.id ? 'on' : ''} onClick={() => (setChat(c.id), setImage(null))}>
             <span className="pc-avatar small">{c.name.split(' ').map((w) => w[0]).join('').slice(0, 2)}</span>
             <span>
@@ -303,7 +325,14 @@ export function Teams({ win, api }: { win: Win; api: Api }) {
         ))}
       </aside>
       <section className="tm-chat">
-        <header>{name}</header>
+        <header>
+          {name}
+          {chat === CALLER.id && !blocked && (
+            <button type="button" className="tm-block" onClick={() => (setPro(api, { caller: 'blocked' }), api.cmd('callerBlock'))}>
+              🚫 Block and report
+            </button>
+          )}
+        </header>
         <div className="tm-msgs">
           {!msgs.length && <p className="tm-empty">No messages yet. Say hello, or paste a screenshot with Ctrl + V.</p>}
           {msgs.map((m, i) => (
@@ -314,7 +343,8 @@ export function Teams({ win, api }: { win: Win; api: Api }) {
             </div>
           ))}
         </div>
-        <div className="tm-compose">
+        {blocked && <p className="tm-empty">You blocked and reported this person. They can’t contact you again.</p>}
+        <div className="tm-compose" hidden={blocked}>
           {image && (
             <div className="tm-attach">
               <Shot shows={image} />

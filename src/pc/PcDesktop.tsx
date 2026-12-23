@@ -15,8 +15,9 @@ import { msgIn } from '../i18n/course';
 import { useLang, useT } from '../i18n/lang';
 import { comboOf, type Api, type MenuItem, type PcEvent } from './ctx';
 import {
-  ALL_APPS,
   APP_INFO,
+  addClip,
+  appsOf,
   DESK_H,
   DESK_W,
   FILE_TYPES,
@@ -29,23 +30,30 @@ import {
   moveTree,
   newWin,
   NOW,
+  onDesk,
   parentOf,
   removeTree,
   subtree,
   topWin,
   uniqueName,
   winTitle,
+  zoneRect,
   type AppKey,
   type Clip,
   type Entry,
   type PcState,
   type Win,
+  type Zone,
 } from './model';
 import Explorer, { iconFor } from './Explorer';
 import Edge, { fileUrl } from './Edge';
-import { DocApp, SettingsApp, Shot, showsError, Teams } from './Apps';
+import { DocApp, pageTitle, SettingsApp, Shot, showsError, Teams } from './Apps';
+import { MailApp, SecurityApp, TaskManager } from './ProApps';
+import { Captions, ClipFlyPro, closeDesk, LAYOUTS, MagnifierBar, newDesk, ProjectPanel, RUN, RunBox, SnapAssist, SnapLayouts, TaskViewPro, VoiceBar } from './ProDesk';
+import { sum } from './search';
 import { NEWTAB, pageFor } from './sites';
 import './pc.css';
+import './pro.css';
 
 interface Props {
   pc: PcState;
@@ -74,6 +82,18 @@ const SETTING_HITS: { label: string; words: string[]; page: string }[] = [
   { label: 'Wi-Fi settings', words: ['wifi', 'wi-fi', 'network', 'internet', 'airplane'], page: 'network' },
   { label: 'Check for updates', words: ['update', 'windows update', 'updates'], page: 'update' },
   { label: 'Windows Security', words: ['security', 'virus', 'antivirus', 'defender'], page: 'privacy/security' },
+];
+
+/** More settings Windows Search finds on a Computer Skills Intermediate computer. */
+const PRO_HITS: typeof SETTING_HITS = [
+  { label: 'Storage settings', words: ['storage', 'disk', 'cleanup', 'temporary files'], page: 'system/storage' },
+  { label: 'Focus settings', words: ['focus'], page: 'system/focus' },
+  { label: 'Notifications & actions', words: ['notifications', 'do not disturb'], page: 'system/notifications' },
+  { label: 'Multitasking settings', words: ['multitasking', 'snap', 'shake'], page: 'system/multitasking' },
+  { label: 'Installed apps', words: ['installed apps', 'uninstall', 'repair'], page: 'apps/installed' },
+  { label: 'Startup apps', words: ['startup'], page: 'apps/startup' },
+  { label: 'Sign-in options', words: ['sign-in', 'signin', 'fingerprint', 'hello', 'pin', 'dynamic lock'], page: 'accounts/signin' },
+  { label: 'Text size', words: ['text size', 'accessibility', 'magnifier', 'captions'], page: 'accessibility' },
 ];
 
 const EMOJI = ['😀', '👍', '🙏', '✅', '❌', '⚠️', '📌', '📎', '🎉', '☕', '❤️', '😂'];
@@ -112,6 +132,12 @@ export default function PcDesktop({ pc, onChange, onEvent, onUndo, ribbonHost, t
   const [snip, setSnip] = useState<null | { mode: 'rect' | 'window' | 'full'; a?: { x: number; y: number }; b?: { x: number; y: number } }>(null);
   const [snapFly, setSnapFly] = useState<number | null>(null);
   const [snapHint, setSnapHint] = useState<null | 'left' | 'right'>(null);
+  /** Computer Skills Intermediate: Snap Assist, the layouts at the top while dragging, and small panels */
+  const [assist, setAssist] = useState<null | { zones: Zone[]; used: number[] }>(null);
+  const [topBar, setTopBar] = useState(false);
+  const [pop, setPop] = useState<null | 'run' | 'project' | 'voice'>(null);
+  const [groupTip, setGroupTip] = useState<AppKey | null>(null);
+  const [mag, setMag] = useState({ x: 0, y: 0 });
   const [latch, setLatch] = useState<Latch>(NO_LATCH);
   const [kbd, setKbd] = useState(true);
   const [clipFly, setClipFly] = useState(false);
@@ -156,6 +182,9 @@ export default function PcDesktop({ pc, onChange, onEvent, onUndo, ribbonHost, t
     setEmoji(false);
     setUserMenu(null);
     setSnapFly(null);
+    setPop(null);
+    setAssist(null);
+    setGroupTip(null);
   };
 
   /* ---------------------------------------------------------------- windows */
@@ -165,8 +194,8 @@ export default function PcDesktop({ pc, onChange, onEvent, onUndo, ribbonHost, t
       set((p) => {
         const w = p.wins.find((x) => x.id === id);
         if (!w) return p;
-        if (w.z === p.zTop && w.state !== 'min') return p;
-        return { ...p, zTop: p.zTop + 1, wins: p.wins.map((x) => (x.id === id ? { ...x, z: p.zTop + 1, state: x.state === 'min' ? (x.wasMax ? 'max' : 'normal') : x.state } : x)) };
+        if (w.z === p.zTop && w.state !== 'min' && onDesk(p, w)) return p;
+        return { ...p, ...(p.pro && !onDesk(p, w) ? { pro: { ...p.pro, desk: w.desk ?? 0 } } : {}), zTop: p.zTop + 1, wins: p.wins.map((x) => (x.id === id ? { ...x, z: p.zTop + 1, state: x.state === 'min' ? (x.wasMax ? 'max' : 'normal') : x.state } : x)) };
       });
     },
     [set],
@@ -187,7 +216,7 @@ export default function PcDesktop({ pc, onChange, onEvent, onUndo, ribbonHost, t
       cmd('maximise', w.app);
     }
   }
-  function snapTo(id: number, side: 'left' | 'right', via: string) {
+  function snapTo(id: number, side: Zone, via: string, zones?: Zone[]) {
     const w = pcRef.current.wins.find((x) => x.id === id);
     if (!w) return;
     set((p) => ({
@@ -197,15 +226,41 @@ export default function PcDesktop({ pc, onChange, onEvent, onUndo, ribbonHost, t
     }));
     cmd('snap', `${side}|${w.app}|${via}`);
     setSnapFly(null);
+    if (pcRef.current.pro) afterSnap(id, side, via, zones);
+  }
+  /** Remember the windows arranged together, and offer the others for the empty zones. */
+  function afterSnap(id: number, side: Zone, via: string, zones?: Zone[]) {
+    const byZone = new Map<Zone, Win>();
+    for (const x of pcRef.current.wins) if (x.snap && x.state !== 'min' && onDesk(pcRef.current, x) && x.z > (byZone.get(x.snap)?.z ?? 0)) byZone.set(x.snap, x);
+    const group = [...byZone.values()].map((x) => x.id);
+    if (group.length > 1) set((p) => ({ ...p, pro: { ...p.pro!, group } }));
+    let next: null | { zones: Zone[]; used: number[] } = null;
+    if (via === 'assist') next = assist ? { zones: assist.zones.slice(1), used: [...assist.used, id] } : null;
+    else if (zones) next = { zones: zones.filter((z) => z !== side), used: [id] };
+    else if (side === 'left' || side === 'right') {
+      const other: Zone = side === 'left' ? 'right' : 'left';
+      if (!byZone.has(other)) next = { zones: [other], used: [id] };
+    }
+    const free = pcRef.current.wins.some((x) => onDesk(pcRef.current, x) && !next?.used.includes(x.id));
+    setAssist(next && next.zones.length && free ? next : null);
+  }
+  /** Bring back every window of the snap group. */
+  function restoreGroup() {
+    const ids = pcRef.current.pro?.group ?? [];
+    set((p) => ({ ...p, zTop: p.zTop + ids.length, wins: p.wins.map((w) => (ids.includes(w.id) ? { ...w, state: 'normal', z: p.zTop + 1 + ids.indexOf(w.id) } : w)) }));
+    cmd('snapGroup', String(ids.length));
+    setGroupTip(null);
+    setHidden(null);
   }
   const closeWin = useCallback(
     (id: number) => {
       const w = pcRef.current.wins.find((x) => x.id === id);
+      if (w?.frozen) return say(`${APP_INFO[w.app].name} isn’t responding, so it can’t close itself. End it in Task Manager.`);
       set((p) => ({ ...p, wins: p.wins.filter((x) => x.id !== id) }));
       keyHandlers.current.delete(id);
       if (w) cmd('closeWindow', w.app);
     },
-    [set, cmd],
+    [set, cmd, say],
   );
   const appOf = (id: number) => pcRef.current.wins.find((w) => w.id === id)?.app ?? '';
 
@@ -213,7 +268,7 @@ export default function PcDesktop({ pc, onChange, onEvent, onUndo, ribbonHost, t
     (app: AppKey, extra: Partial<Win> = {}) => {
       closeMenus();
       const p0 = pcRef.current;
-      const single = app === 'settings' || app === 'teams' || app === 'outlook' || app === 'calculator' || app === 'snip';
+      const single = app === 'settings' || app === 'teams' || app === 'outlook' || app === 'calculator' || app === 'snip' || app === 'taskmgr' || app === 'security';
       const existing = single ? p0.wins.find((w) => w.app === app) : undefined;
       if (existing && !extra.file) {
         if (extra.settings) set((p) => ({ ...p, wins: p.wins.map((w) => (w.id === existing.id ? { ...w, settings: extra.settings } : w)) }));
@@ -238,7 +293,7 @@ export default function PcDesktop({ pc, onChange, onEvent, onUndo, ribbonHost, t
   const openUrl = useCallback(
     (url: string, newWindow = false) => {
       const p0 = pcRef.current;
-      const ew = newWindow ? undefined : p0.wins.filter((w) => w.app === 'edge' && !w.edge?.private).sort((a, b) => b.z - a.z)[0];
+      const ew = newWindow ? undefined : p0.wins.filter((w) => w.app === 'edge' && !w.edge?.private && !w.edge?.personal && onDesk(p0, w)).sort((a, b) => b.z - a.z)[0];
       if (!ew) return open('edge', { edge: { tabs: [{ url, back: [], fwd: [] }], tab: 0 } });
       set((p) => ({
         ...p,
@@ -281,7 +336,8 @@ export default function PcDesktop({ pc, onChange, onEvent, onUndo, ribbonHost, t
       set((p) => ({ ...p, wins: [] }));
       setTimeout(() => {
         setRestarting(false);
-        set((p) => ({ ...p, session: 'lock', boots: p.boots + 1, settings: { ...p.settings, updates: 'done' } }));
+        // Clipboard history is cleared by a restart, except pinned items.
+        set((p) => ({ ...p, session: 'lock', boots: p.boots + 1, settings: { ...p.settings, updates: 'done' }, ...(p.pro ? { clipHistory: p.clipHistory.filter((c) => c.pinned), pro: { ...p.pro, focus: null, zoom: 100, captions: false, restartAt: null } } : {}) }));
       }, 1400);
     },
     [set, cmd],
@@ -293,16 +349,17 @@ export default function PcDesktop({ pc, onChange, onEvent, onUndo, ribbonHost, t
     const out = [winTitle(w)];
     if (w.app === 'edge') out[0] = `Edge: ${pageFor(w.edge?.tabs[w.edge.tab]?.url ?? NEWTAB).title}`;
     if (w.app === 'explorer') out[0] = `File Explorer: ${winTitle(w)}`;
+    if (w.app === 'settings' && pcRef.current.pro) out[0] = `Settings: ${pageTitle(w.settings?.page ?? 'system')}`;
     if (showsError(pcRef.current, w)) out.unshift(`error:${baseName(w.file!)}`);
     return out;
   };
   const rectOf = (w: Win) =>
-    w.state === 'max' ? { x: 0, y: 0, w: DESK_W, h: DESK_H - TASKBAR_H } : w.snap ? { x: w.snap === 'left' ? 0 : DESK_W / 2, y: 0, w: DESK_W / 2, h: DESK_H - TASKBAR_H } : { x: w.x, y: w.y, w: w.w, h: w.h };
+    w.state === 'max' ? { x: 0, y: 0, w: DESK_W, h: DESK_H - TASKBAR_H } : w.snap ? zoneRect(w.snap) : { x: w.x, y: w.y, w: w.w, h: w.h };
 
   function takeSnip(wins: Win[], mode: string) {
     const shows = wins.length ? [...new Set(wins.sort((a, b) => b.z - a.z).flatMap(describe))] : ['Desktop'];
     const clip: Clip = { kind: 'image', shows, at: NOW };
-    set((p) => ({ ...p, clip, clipHistory: [clip, ...p.clipHistory].slice(0, 10), notifs: [{ id: Date.now(), app: 'Snipping Tool', text: 'Snip copied to clipboard', at: NOW }, ...p.notifs].slice(0, 20) }));
+    set((p) => ({ ...p, clip, clipHistory: addClip(p.clipHistory, clip), notifs: [{ id: Date.now(), app: 'Snipping Tool', text: 'Snip copied to clipboard', at: NOW }, ...p.notifs].slice(0, 20) }));
     cmd('snip', `${mode}|${shows.join(' / ')}`);
     say('Snip copied to clipboard. Paste it with Ctrl + V.');
     setSnip(null);
@@ -315,7 +372,7 @@ export default function PcDesktop({ pc, onChange, onEvent, onUndo, ribbonHost, t
 
   /* ---------------------------------------------------------------- keys */
 
-  const visibleWins = () => pcRef.current.wins.filter((w) => w.state !== 'min').sort((a, b) => b.z - a.z);
+  const visibleWins = () => pcRef.current.wins.filter((w) => w.state !== 'min' && onDesk(pcRef.current, w)).sort((a, b) => b.z - a.z);
 
   function commitAltTab(a = altTab) {
     if (!a) return;
@@ -358,6 +415,8 @@ export default function PcDesktop({ pc, onChange, onEvent, onUndo, ribbonHost, t
       }
     }
 
+    if (p.pro && proKey(combo, p)) return true;
+
     switch (combo) {
       case 'Win':
         setStart((s) => !s);
@@ -374,7 +433,7 @@ export default function PcDesktop({ pc, onChange, onEvent, onUndo, ribbonHost, t
           set((s) => ({ ...s, wins: s.wins.map((w) => (ids.includes(w.id) ? { ...w, state: w.wasMax ? 'max' : 'normal' } : w)) }));
           setHidden(null);
         } else {
-          const ids = p.wins.filter((w) => w.state !== 'min').map((w) => w.id);
+          const ids = p.wins.filter((w) => w.state !== 'min' && onDesk(p, w)).map((w) => w.id);
           set((s) => ({ ...s, wins: s.wins.map((w) => (ids.includes(w.id) ? { ...w, state: 'min' as const, wasMax: w.state === 'max' } : w)) }));
           setHidden(ids);
         }
@@ -382,7 +441,7 @@ export default function PcDesktop({ pc, onChange, onEvent, onUndo, ribbonHost, t
         return true;
       }
       case 'Win+M':
-        set((s) => ({ ...s, wins: s.wins.map((w) => ({ ...w, state: 'min' })) }));
+        set((s) => ({ ...s, wins: s.wins.map((w) => (onDesk(s, w) ? { ...w, state: 'min' } : w)) }));
         return true;
       case 'Win+E':
         open('explorer');
@@ -444,7 +503,7 @@ export default function PcDesktop({ pc, onChange, onEvent, onUndo, ribbonHost, t
       case 'Alt+Tab':
       case 'Alt+Shift+Tab': {
         const order = visibleWins()
-          .concat(p.wins.filter((w) => w.state === 'min'))
+          .concat(p.wins.filter((w) => w.state === 'min' && onDesk(p, w)))
           .map((w) => w.id);
         if (order.length < 2) {
           say('Open two or more windows to switch between them.');
@@ -488,6 +547,143 @@ export default function PcDesktop({ pc, onChange, onEvent, onUndo, ribbonHost, t
     }
     return false;
   };
+  /** Shortcuts only the Computer Skills Intermediate computer has. */
+  function proKey(combo: string, p: PcState): boolean {
+    const pro = p.pro!;
+    const patch = (x: Partial<typeof pro>) => set((s) => ({ ...s, pro: { ...s.pro!, ...x } }));
+    const t = topWin(p);
+    const num = /^Win\+([1-9])$/.exec(combo);
+    if (num) {
+      const a = p.taskbar[Number(num[1]) - 1];
+      if (a) {
+        cmd('winNumber', a);
+        taskClick(a);
+      }
+      return true;
+    }
+    switch (combo) {
+      case 'Win+X':
+        closeMenus();
+        setMenu({ x: 420, y: DESK_H - TASKBAR_H - 260, items: winX() });
+        setSubOpen(null);
+        return true;
+      case 'Win+R':
+        closeMenus();
+        setPop('run');
+        return true;
+      case 'Win+P':
+        closeMenus();
+        setPop('project');
+        return true;
+      case 'Win+H':
+        closeMenus();
+        setPop('voice');
+        return true;
+      case 'Win+Z':
+        closeMenus();
+        if (t) setSnapFly(t.id);
+        else say('Open a window first, then press Windows + Z.');
+        return true;
+      case 'Ctrl+Shift+Esc':
+        open('taskmgr');
+        return true;
+      case 'Win+Ctrl+D':
+        closeMenus();
+        setTaskView(false);
+        set(newDesk);
+        cmd('newDesktop', 'keys');
+        return true;
+      case 'Win+Ctrl+Left':
+      case 'Win+Ctrl+Right': {
+        const to = Math.max(0, Math.min(pro.desks.length - 1, pro.desk + (combo === 'Win+Ctrl+Left' ? -1 : 1)));
+        closeMenus();
+        patch({ desk: to });
+        cmd('desk', String(to));
+        return true;
+      }
+      case 'Win+Ctrl+F4':
+        if (pro.desks.length < 2) return true;
+        cmd('closeDesk', pro.desks[pro.desk]);
+        set((s) => closeDesk(s, s.pro!.desk));
+        return true;
+      case 'Win+Ctrl+L':
+        cmd('captions', pro.captions ? 'off' : 'on');
+        patch({ captions: !pro.captions });
+        return true;
+      case 'Win+Plus':
+        magnify(pro.zoom + 50);
+        return true;
+      case 'Win+Minus':
+        magnify(pro.zoom - 50);
+        return true;
+      case 'Win+Esc':
+        magnify(100);
+        return true;
+      case 'Win+Shift+Left':
+      case 'Win+Shift+Right':
+        say('This practice computer has one screen. With two, the window would move to the other one.');
+        return true;
+      case 'Win+Up':
+      case 'Win+Down': {
+        // From a half, up and down move to a quarter; from a quarter, back to the half.
+        if (!t?.snap || t.state === 'max') return false;
+        const up = combo === 'Win+Up';
+        const to: Partial<Record<Zone, Zone>> = up ? { left: 'tl', right: 'tr', bl: 'left', br: 'right' } : { left: 'bl', right: 'br', tl: 'left', tr: 'right' };
+        const z = to[t.snap];
+        if (!z) return false;
+        snapTo(t.id, z, 'keys');
+        return true;
+      }
+      case 'Esc':
+        if (assist || pop || snapFly !== null) {
+          closeMenus();
+          return true;
+        }
+    }
+    return false;
+  }
+  function magnify(z: number) {
+    const v = Math.max(100, Math.min(300, z));
+    set((s) => ({ ...s, pro: { ...s.pro!, zoom: v } }));
+    cmd('magnifier', String(v));
+  }
+  const winX = (): MenuItem[] => [
+    { label: 'Installed apps', onClick: () => open('settings', { settings: { page: 'apps/installed' } }) },
+    { label: 'Task Manager', onClick: () => open('taskmgr') },
+    { label: 'Settings', onClick: () => open('settings') },
+    { label: 'File Explorer', onClick: () => open('explorer') },
+    { label: 'Search', onClick: () => handle('Win+S', false) },
+    { label: 'Run', onClick: () => setPop('run') },
+    { sep: true, label: '' },
+    { label: 'Desktop', onClick: () => handle('Win+D', false) },
+  ];
+  function run(text: string) {
+    const v = text.trim().toLowerCase().replace(/\.exe$/, '');
+    if (!v) return;
+    const to = RUN[v];
+    if (!to && !/^https?:|\.[a-z]{2,}$/.test(v)) return say(`Windows cannot find '${text.trim()}'. Make sure you typed the name correctly, and then try again.`);
+    cmd('run', v);
+    setPop(null);
+    if (!to) openUrl(/^https?:/.test(v) ? v : `https://${v}`);
+    else if (to.startsWith('set:')) open('settings', { settings: { page: to.slice(4) } });
+    else if (to.startsWith('path:')) openPath(to.slice(5));
+    else open(to as AppKey);
+  }
+  /** Paste an item of clipboard history where the cursor is. */
+  function pasteClip(c: Clip, plain: boolean) {
+    set((p) => ({ ...p, clip: c }));
+    setClipFly(false);
+    if (c.kind !== 'text') {
+      cmd('clipPick', c.kind);
+      const w = topWin(pcRef.current);
+      if (w) keyHandlers.current.get(w.id)?.('Ctrl+V');
+      return;
+    }
+    const el = document.activeElement as HTMLElement | null;
+    if (!el?.closest('.pcx input, .pcx textarea')) return say('Click where the text should go first, then press Windows + V and pick an item.');
+    document.execCommand('insertText', false, c.text);
+    cmd('clipPaste', `${plain ? 'plain' : 'normal'}|${topWin(pcRef.current)?.app ?? ''}|${c.text}`);
+  }
   const handleRef = useRef(handle);
   handleRef.current = handle;
 
@@ -661,7 +857,8 @@ export default function PcDesktop({ pc, onChange, onEvent, onUndo, ribbonHost, t
 
   const toDesk = (e: { clientX: number; clientY: number }) => {
     const r = deskRef.current!.getBoundingClientRect();
-    return { x: (e.clientX - r.left) / scale, y: (e.clientY - r.top) / scale };
+    const k = scale * ((pcRef.current.pro?.zoom ?? 100) / 100);
+    return { x: (e.clientX - r.left) / k, y: (e.clientY - r.top) / k };
   };
   useEffect(() => {
     const mv = (e: PointerEvent) => {
@@ -681,6 +878,7 @@ export default function PcDesktop({ pc, onChange, onEvent, onUndo, ribbonHost, t
         const ny = Math.round(Math.max(0, Math.min(DESK_H - TASKBAR_H - 30, pt.y - d.dy)));
         set((p) => ({ ...p, wins: p.wins.map((x) => (x.id === d.id ? { ...x, x: nx, y: ny } : x)) }));
         setSnapHint(pt.x < 6 ? 'left' : pt.x > DESK_W - 6 ? 'right' : null);
+        if (pcRef.current.pro) setTopBar((b) => (b ? pt.y < 130 : pt.y < 12));
       } else {
         const nw = d.edge.includes('r') ? Math.max(320, d.w0 + pt.x - d.x0) : d.w0;
         const nh = d.edge.includes('b') ? Math.max(220, d.h0 + pt.y - d.y0) : d.h0;
@@ -693,7 +891,11 @@ export default function PcDesktop({ pc, onChange, onEvent, onUndo, ribbonHost, t
       if (!d) return;
       if (d.k === 'move' && d.moved) {
         const pt = deskRef.current ? toDesk(e) : { x: 100, y: 100 };
-        if (pt.x < 6 || pt.x > DESK_W - 6) snapTo(d.id, pt.x < 6 ? 'left' : 'right', 'drag');
+        const drop = topBar ? document.elementFromPoint(e.clientX, e.clientY)?.closest<HTMLElement>('[data-zone]') : null;
+        setTopBar(false);
+        if (drop) snapTo(d.id, drop.dataset.zone as Zone, 'top', LAYOUTS.find((l) => l.length === Number(drop.dataset.layout)));
+        else if (topBar && pt.y < 6) toggleMax(d.id);
+        else if (pt.x < 6 || pt.x > DESK_W - 6) snapTo(d.id, pt.x < 6 ? 'left' : 'right', 'drag');
         else cmd('moveWindow', appOf(d.id));
       }
       if (d.k === 'resize') cmd('resizeWindow', appOf(d.id));
@@ -738,9 +940,12 @@ export default function PcDesktop({ pc, onChange, onEvent, onUndo, ribbonHost, t
   /* ---------------------------------------------------------------- start search */
 
   const q = query.trim().toLowerCase();
-  const appHits = q ? ALL_APPS.filter((a) => APP_INFO[a].search.some((s) => s.startsWith(q) || s.split(' ').some((w) => w.startsWith(q)))) : [];
+  const pro = pc.pro;
+  const calc = pro ? sum(q) : null;
+  // On the Intermediate computer a setting's name finds the setting itself, not the Settings app.
+  const appHits = q ? appsOf(pc).filter((a) => (!pro || a !== 'settings' || 'settings'.startsWith(q)) && APP_INFO[a].search.some((s) => s.startsWith(q) || s.split(' ').some((w) => w.startsWith(q)))) : [];
   const fileHits = q.length > 1 ? Object.keys(pc.fs).filter((p) => pc.fs[p].kind === 'file' && baseName(p).toLowerCase().includes(q) && (!p.startsWith('USB') || pc.usb === 'in')).slice(0, 5) : [];
-  const settingHits = q.length > 1 ? SETTING_HITS.filter((s) => s.words.some((w) => w.startsWith(q) || q.startsWith(w))) : [];
+  const settingHits = q.length > 1 ? (pro ? [...SETTING_HITS, ...PRO_HITS] : SETTING_HITS).filter((s) => s.words.some((w) => w.startsWith(q) || q.startsWith(w))) : [];
   const best: null | { k: 'app'; a: AppKey } | { k: 'file'; p: string } | { k: 'set'; page: string; label: string } = appHits[0] ? { k: 'app', a: appHits[0] } : settingHits[0] ? { k: 'set', page: settingHits[0].page, label: settingHits[0].label } : fileHits[0] ? { k: 'file', p: fileHits[0] } : null;
   function openBest(b = best) {
     if (!b) return;
@@ -758,6 +963,12 @@ export default function PcDesktop({ pc, onChange, onEvent, onUndo, ribbonHost, t
       pc.startPins.includes(a) ? { label: 'Unpin from Start', onClick: () => (set((p) => ({ ...p, startPins: p.startPins.filter((x) => x !== a) })), cmd('unpinStart', a)) } : { label: 'Pin to Start', onClick: () => (set((p) => ({ ...p, startPins: [...p.startPins, a] })), cmd('pinStart', a)) },
     ]);
 
+  const fileMenu = (e: React.MouseEvent, p: string) =>
+    api.menu(e, [
+      { label: 'Open', onClick: () => openPath(p) },
+      { label: 'Open file location', onClick: () => (cmd('fileLocation', p), open('explorer', { ex: { tabs: [{ path: parentOf(p), back: [], fwd: [] }], tab: 0, sel: [p], search: '' } })) },
+    ]);
+
   /* ---------------------------------------------------------------- render pieces */
 
   const s = pc.settings;
@@ -769,12 +980,12 @@ export default function PcDesktop({ pc, onChange, onEvent, onUndo, ribbonHost, t
     </span>
   );
 
-  const taskApps = [...pc.taskbar, ...pc.wins.map((w) => w.app).filter((a, i, arr) => !pc.taskbar.includes(a) && arr.indexOf(a) === i)];
+  const taskApps = [...pc.taskbar, ...pc.wins.filter((w) => onDesk(pc, w)).map((w) => w.app).filter((a, i, arr) => !pc.taskbar.includes(a) && arr.indexOf(a) === i)];
   const top = topWin(pc);
 
   function taskClick(a: AppKey) {
     closeMenus();
-    const ws = pc.wins.filter((w) => w.app === a).sort((x, y) => y.z - x.z);
+    const ws = pcRef.current.wins.filter((w) => w.app === a && onDesk(pcRef.current, w)).sort((x, y) => y.z - x.z);
     if (!ws.length) return open(a);
     const w = ws[0];
     if (top?.id === w.id && w.state !== 'min') minimise(w.id);
@@ -788,12 +999,12 @@ export default function PcDesktop({ pc, onChange, onEvent, onUndo, ribbonHost, t
     const r = rectOf(w);
     const isTop = top?.id === w.id;
     const body =
-      w.app === 'explorer' ? <Explorer win={w} api={api} /> : w.app === 'edge' ? <Edge win={w} api={api} /> : w.app === 'settings' ? <SettingsApp win={w} api={api} /> : w.app === 'teams' ? <Teams win={w} api={api} /> : <DocApp win={w} api={api} />;
+      w.app === 'explorer' ? <Explorer win={w} api={api} /> : w.app === 'edge' ? <Edge win={w} api={api} /> : w.app === 'settings' ? <SettingsApp win={w} api={api} /> : w.app === 'teams' ? <Teams win={w} api={api} /> : w.app === 'taskmgr' ? <TaskManager api={api} /> : w.app === 'security' ? <SecurityApp api={api} /> : w.app === 'outlook' && pro ? <MailApp api={api} /> : <DocApp win={w} api={api} />;
     return (
       <div
         key={w.id}
         className={`pc-win ${isTop ? 'top' : ''} ${w.state === 'max' ? 'max' : ''} ${w.snap ? 'snapped' : ''} pc-win-${w.app}`}
-        style={{ left: r.x, top: r.y, width: r.w, height: r.h, zIndex: w.z, display: w.state === 'min' ? 'none' : undefined }}
+        style={{ left: r.x, top: r.y, width: r.w, height: r.h, zIndex: w.z, display: w.state === 'min' || !onDesk(pc, w) ? 'none' : undefined }}
         onPointerDownCapture={() => !isTop && focus(w.id)}
         role="dialog"
         aria-label={winTitle(w)}
@@ -817,7 +1028,12 @@ export default function PcDesktop({ pc, onChange, onEvent, onUndo, ribbonHost, t
               <button type="button" aria-label={w.state === 'max' || w.snap ? 'Restore down' : 'Maximise'} title={w.state === 'max' || w.snap ? 'Restore down' : 'Maximise'} onClick={() => toggleMax(w.id)}>
                 {w.state === 'max' || w.snap ? '❐' : '☐'}
               </button>
-              {snapFly === w.id && (
+              {snapFly === w.id && pro && (
+                <div className="pc-snapfly pro" aria-label="Snap layouts">
+                  <SnapLayouts onPick={(zones, z) => snapTo(w.id, z, 'layout', zones)} />
+                </div>
+              )}
+              {snapFly === w.id && !pro && (
                 <div className="pc-snapfly" aria-label="Snap layouts">
                   <button type="button" aria-label="Snap to the left half" onClick={() => snapTo(w.id, 'left', 'layout')}>
                     <i className="l" />
@@ -835,7 +1051,7 @@ export default function PcDesktop({ pc, onChange, onEvent, onUndo, ribbonHost, t
             </button>
           </div>
         </div>
-        <div className="pc-winbody">{body}</div>
+        <div className={`pc-winbody ${w.frozen ? 'frozen' : ''}`}>{body}</div>
         {w.state === 'normal' && !w.snap && (
           <>
             <div className="pc-rs r" onPointerDown={(e) => (e.stopPropagation(), (drag.current = { k: 'resize', id: w.id, edge: 'r', ...start0(e, w) }))} />
@@ -910,10 +1126,11 @@ export default function PcDesktop({ pc, onChange, onEvent, onUndo, ribbonHost, t
       {pc.mfa.state === 'waiting' ? (
         <>
           <b>Are you trying to sign in?</b>
+          {!!pro?.mfaLeft && <p className="pc-phone-small">{pro.mfaLeft} more request{pro.mfaLeft > 1 ? 's' : ''} waiting</p>}
           <p>sam.silva@factory.example</p>
           <p className="pc-phone-small">Location: Lagos, Nigeria · just now</p>
           <div className="pc-phone-btns">
-            <button type="button" onClick={() => (set((p) => ({ ...p, mfa: { state: 'denied', reported: false } })), cmd('mfa', 'deny'))}>
+            <button type="button" onClick={() => (set((p) => (p.pro?.mfaLeft ? { ...p, pro: { ...p.pro, mfaLeft: p.pro.mfaLeft - 1 } } : { ...p, mfa: { state: 'denied', reported: false } })), cmd('mfa', 'deny'))}>
               No, it’s not me
             </button>
             <button type="button" className="primary" onClick={() => (set((p) => ({ ...p, mfa: { state: 'approved', reported: false } })), cmd('mfa', 'approve'))}>
@@ -936,7 +1153,7 @@ export default function PcDesktop({ pc, onChange, onEvent, onUndo, ribbonHost, t
   );
 
   const desk = (
-    <div className={`pc-desk ${s.nightLight ? 'night' : ''}`} ref={deskRef} style={{ width: DESK_W, height: DESK_H, transform: `scale(${scale})`, filter: `brightness(${0.55 + s.brightness / 220})` }} onContextMenu={(e) => e.preventDefault()}>
+    <div className={`pc-desk ${s.nightLight ? 'night' : ''}`} ref={deskRef} style={{ width: DESK_W, height: DESK_H, transform: pro && pro.zoom > 100 ? `translate(${-(pro.zoom / 100 - 1) * mag.x}px, ${-(pro.zoom / 100 - 1) * mag.y}px) scale(${scale * (pro.zoom / 100)})` : `scale(${scale})`, filter: `brightness(${0.55 + s.brightness / 220})` }} onContextMenu={(e) => e.preventDefault()}>
       {pc.session === 'off' ? (
         <div className="pc-off">
           <p>The computer is off.</p>
@@ -1044,13 +1261,19 @@ export default function PcDesktop({ pc, onChange, onEvent, onUndo, ribbonHost, t
               ))}
             </div>
           </div>
+          {topBar && (
+            <div className="pc-snapfly pro top" aria-label="Snap layouts">
+              <SnapLayouts onPick={() => undefined} />
+            </div>
+          )}
+          {assist && <SnapAssist pc={pc} zone={assist.zones[0]} used={assist.used} onPick={(id) => snapTo(id, assist.zones[0], 'assist')} onClose={() => setAssist(null)} />}
           {snapHint && <div className={`pc-snaphint ${snapHint}`} />}
           {pc.wins.map(frame)}
 
           {/* taskbar */}
           <div className="pc-taskbar" onContextMenu={(e) => e.preventDefault()}>
             <div className="pc-tb-mid">
-              <button type="button" className={`pc-tb-btn pc-start-btn ${start ? 'on' : ''}`} aria-label="Start" title="Start" onClick={(e) => (e.stopPropagation(), setQuick(false), setNotifOpen(false), setStart(!start), setQuery(''), cmd('start'))}>
+              <button type="button" className={`pc-tb-btn pc-start-btn ${start ? 'on' : ''}`} aria-label="Start" title="Start" onClick={(e) => (e.stopPropagation(), setQuick(false), setNotifOpen(false), setStart(!start), setQuery(''), cmd('start'))} onContextMenu={(e) => pro && api.menu(e, winX())}>
                 <span className="pc-winlogo" aria-hidden>
                   <i />
                   <i />
@@ -1075,9 +1298,10 @@ export default function PcDesktop({ pc, onChange, onEvent, onUndo, ribbonHost, t
                 ⧉
               </button>
               {taskApps.map((a) => {
-                const ws = pc.wins.filter((w) => w.app === a);
+                const ws = pc.wins.filter((w) => w.app === a && onDesk(pc, w));
+                const inGroup = !!pro && ws.some((w) => pro.group.includes(w.id)) && pro.group.filter((id) => pc.wins.some((w) => w.id === id && onDesk(pc, w))).length > 1;
                 const active = ws.some((w) => w.id === top?.id);
-                return (
+                const btn = (
                   <button
                     key={a}
                     type="button"
@@ -1096,6 +1320,20 @@ export default function PcDesktop({ pc, onChange, onEvent, onUndo, ribbonHost, t
                     {appIcon(a)}
                   </button>
                 );
+                if (!inGroup) return btn;
+                return (
+                  <div key={a} className="tb-wrap" onMouseEnter={() => setGroupTip(a)} onMouseLeave={() => setGroupTip(null)} onFocus={() => setGroupTip(a)}>
+                    {btn}
+                    {groupTip === a && (
+                      <div className="tb-group">
+                        <button type="button" onClick={restoreGroup}>
+                          <b>Group</b>
+                          <span>{pro!.group.map((id) => pc.wins.find((w) => w.id === id)).filter((w): w is Win => !!w).map((w) => APP_INFO[w.app].name.replace('Microsoft ', '')).join(', ')}</span>
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                );
               })}
             </div>
             <div className="pc-tb-right">
@@ -1111,6 +1349,7 @@ export default function PcDesktop({ pc, onChange, onEvent, onUndo, ribbonHost, t
               </button>
               <button type="button" className="pc-tb-clock" aria-label="Notifications and calendar" title="Notifications (Windows + N)" onClick={(e) => (e.stopPropagation(), setStart(false), setQuick(false), setNotifOpen(!notifOpen), cmd('notifications'))}>
                 {clock}
+                {pro && (pro.dnd || pro.focus) && <span className="tb-dnd" title="Do not disturb is on">🔕</span>}
                 {pc.notifs.length > 0 && <em className="pc-badge">{pc.notifs.length}</em>}
               </button>
               <button type="button" className="pc-tb-showdesk" aria-label="Show desktop" title="Show desktop" onClick={() => handle('Win+D', false)} />
@@ -1126,19 +1365,29 @@ export default function PcDesktop({ pc, onChange, onEvent, onUndo, ribbonHost, t
                 aria-label="Search for apps, settings and documents"
                 autoFocus
                 value={query}
-                onChange={(e) => setQuery(e.target.value)}
+                onChange={(e) => {
+                  setQuery(e.target.value);
+                  const r = pro ? sum(e.target.value) : null;
+                  if (r !== null) cmd('searchCalc', String(r));
+                }}
                 onKeyDown={(e) => {
-                  if (e.key === 'Enter') openBest();
+                  if (e.key === 'Enter' && calc === null) openBest();
                   if (e.key === 'Escape') closeMenus();
                 }}
               />
               {q ? (
                 <div className="pc-results">
-                  {best ? (
+                  {calc !== null ? (
+                    <div className="pc-best pc-calc">
+                      <div className="pc-small">Calculator</div>
+                      <p>{query} =</p>
+                      <b>{calc.toLocaleString('en-GB')}</b>
+                    </div>
+                  ) : best ? (
                     <>
                       <div className="pc-best">
                         <div className="pc-small">Best match</div>
-                        <button type="button" onClick={() => openBest()} onContextMenu={(e) => best.k === 'app' && pinMenu(e, best.a)}>
+                        <button type="button" onClick={() => openBest()} onContextMenu={(e) => (best.k === 'app' ? pinMenu(e, best.a) : best.k === 'file' && pro ? fileMenu(e, best.p) : undefined)}>
                           {best.k === 'app' ? appIcon(best.a, 32) : best.k === 'file' ? <span className="pc-big">{iconFor(baseName(best.p), pc.fs[best.p])}</span> : <span className="pc-big">⚙</span>}
                           <span>
                             <b>{best.k === 'app' ? APP_INFO[best.a].name : best.k === 'file' ? baseName(best.p) : best.label}</b>
@@ -1147,7 +1396,7 @@ export default function PcDesktop({ pc, onChange, onEvent, onUndo, ribbonHost, t
                         </button>
                       </div>
                       {[...appHits.slice(1).map((a) => ({ k: 'app' as const, a })), ...settingHits.slice(best.k === 'set' ? 1 : 0).map((x) => ({ k: 'set' as const, page: x.page, label: x.label })), ...fileHits.filter((p) => best.k !== 'file' || p !== best.p).map((p) => ({ k: 'file' as const, p }))].slice(0, 6).map((r, i) => (
-                        <button key={i} type="button" className="pc-result" onClick={() => openBest(r)} onContextMenu={(e) => r.k === 'app' && pinMenu(e, r.a)}>
+                        <button key={i} type="button" className="pc-result" onClick={() => openBest(r)} onContextMenu={(e) => (r.k === 'app' ? pinMenu(e, r.a) : r.k === 'file' && pro ? fileMenu(e, r.p) : undefined)}>
                           {r.k === 'app' ? APP_INFO[r.a].name : r.k === 'file' ? baseName(r.p) : r.label}
                         </button>
                       ))}
@@ -1164,7 +1413,7 @@ export default function PcDesktop({ pc, onChange, onEvent, onUndo, ribbonHost, t
                       ‹ Back
                     </button>
                   </div>
-                  {ALL_APPS.map((a) => (
+                  {appsOf(pc).map((a) => (
                     <button key={a} type="button" className="pc-allrow" onClick={() => open(a)} onContextMenu={(e) => pinMenu(e, a)}>
                       {appIcon(a)} {APP_INFO[a].name}
                     </button>
@@ -1278,6 +1527,12 @@ export default function PcDesktop({ pc, onChange, onEvent, onUndo, ribbonHost, t
 
           {notifOpen && (
             <div className="pc-notifs" onClick={(e) => e.stopPropagation()} role="dialog" aria-label="Notifications">
+              {pro && (
+                <label className="pc-dndrow">
+                  <input type="checkbox" checked={pro.dnd} onChange={(e) => (set((p) => ({ ...p, pro: { ...p.pro!, dnd: e.target.checked } })), cmd('dnd', e.target.checked ? 'on' : 'off'))} />
+                  Do not disturb
+                </label>
+              )}
               <div className="pc-start-h">
                 <b>Notifications</b>
                 <button type="button" onClick={() => set((p) => ({ ...p, notifs: [] }))}>
@@ -1298,7 +1553,36 @@ export default function PcDesktop({ pc, onChange, onEvent, onUndo, ribbonHost, t
             </div>
           )}
 
-          {clipFly && (
+          {clipFly && pro && <ClipFlyPro pc={pc} api={api} onPaste={pasteClip} />}
+          {pop === 'run' && <RunBox onRun={run} onClose={() => setPop(null)} />}
+          {pop === 'project' && pro && (
+            <ProjectPanel
+              pro={pro}
+              onPick={(k) => {
+                // Duplicating the screen turns on Do not disturb, so pop-ups stay hidden.
+                set((p) => ({ ...p, pro: { ...p.pro!, project: k, dnd: k === 'duplicate' ? true : p.pro!.dnd } }));
+                cmd('project', k);
+                setPop(null);
+                if (k === 'duplicate') say('The second screen now shows the same as this one. Do not disturb turned on, so pop-ups stay hidden.');
+                if (k === 'extend') say('The desktop now continues on the second screen.');
+              }}
+            />
+          )}
+          {pop === 'voice' && (
+            <VoiceBar
+              onClose={() => setPop(null)}
+              onType={() => {
+                const el = document.activeElement as HTMLElement | null;
+                if (!el?.closest('.pcx input, .pcx textarea')) return say('Click in a text box first, then press Windows + H.');
+                document.execCommand('insertText', false, 'Line 3 is running again. ');
+                cmd('voice');
+              }}
+            />
+          )}
+          {pro?.captions && <Captions onClose={() => (set((p) => ({ ...p, pro: { ...p.pro!, captions: false } })), cmd('captions', 'off'))} />}
+          {pro && pro.zoom > 100 && <MagnifierBar zoom={pro.zoom} onZoom={magnify} />}
+
+          {clipFly && !pro && (
             <div className="pc-clipfly" onClick={(e) => e.stopPropagation()} role="dialog" aria-label="Clipboard history">
               <b>Clipboard history</b>
               {pc.clipHistory.length ? (
@@ -1387,7 +1671,8 @@ export default function PcDesktop({ pc, onChange, onEvent, onUndo, ribbonHost, t
             </div>
           )}
 
-          {taskView && (
+          {taskView && pro && <TaskViewPro pc={pc} api={api} onClose={() => setTaskView(false)} />}
+          {taskView && !pro && (
             <div className="pc-taskview" onClick={() => setTaskView(false)}>
               <div className="pc-tv-wins">
                 {pc.wins.length ? (
@@ -1453,7 +1738,7 @@ export default function PcDesktop({ pc, onChange, onEvent, onUndo, ribbonHost, t
                   const r = { x: Math.min(snip.a.x, b.x), y: Math.min(snip.a.y, b.y), w: Math.abs(b.x - snip.a.x), h: Math.abs(b.y - snip.a.y) };
                   if (r.w < 8 || r.h < 8) return setSnip({ mode: 'rect' });
                   const hit = pc.wins.filter((w) => {
-                    if (w.state === 'min') return false;
+                    if (w.state === 'min' || !onDesk(pc, w)) return false;
                     const o = rectOf(w);
                     return o.x < r.x + r.w && o.x + o.w > r.x && o.y < r.y + r.h && o.y + o.h > r.y;
                   });
@@ -1520,7 +1805,9 @@ export default function PcDesktop({ pc, onChange, onEvent, onUndo, ribbonHost, t
       <div className="vk-row">
         {keyBtn('Esc')}
         {keyBtn('F2')}
+        {pc.pro && keyBtn('F4')}
         {keyBtn('F5')}
+        {pc.pro && keyBtn('F9')}
         {['1', '2', '3', '4', '0'].map((k) => keyBtn(k))}
         {keyBtn('Minus', '−')}
         {keyBtn('Plus', '+')}
@@ -1569,7 +1856,16 @@ export default function PcDesktop({ pc, onChange, onEvent, onUndo, ribbonHost, t
       <div className="pcx" ref={rootRef} tabIndex={-1} onKeyDown={onKeyDown}>
         {ribbonHost ? null : bar}
         <div className="pc-stage" ref={boxRef}>
-          <div className="pc-frame" style={{ width: DESK_W * scale, height: DESK_H * scale }}>
+          <div
+            className="pc-frame"
+            style={{ width: DESK_W * scale, height: DESK_H * scale }}
+            onPointerMove={(e) => {
+              // Magnifier follows the mouse.
+              if (!pc.pro || pc.pro.zoom <= 100) return;
+              const r = e.currentTarget.getBoundingClientRect();
+              setMag({ x: e.clientX - r.left, y: e.clientY - r.top });
+            }}
+          >
             {desk}
           </div>
         </div>

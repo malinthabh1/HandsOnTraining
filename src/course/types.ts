@@ -83,7 +83,7 @@ interface ModuleBase<C> {
   /** Bump when the starting workbook or document changes, so saved copies of the old one are discarded. */
   version: number;
   /** Which course the module belongs to (Basics when left out). */
-  course?: 'advanced' | 'word' | 'wordi' | 'ppt' | 'ppti' | 'pbi' | 'pa' | 'pc';
+  course?: 'advanced' | 'word' | 'wordi' | 'ppt' | 'ppti' | 'pbi' | 'pa' | 'pc' | 'pci';
   learn: LearnSection[];
   tasks: Task<C>[];
 }
@@ -122,10 +122,10 @@ export interface PaModule extends ModuleBase<PaCtx> {
   build(): PaApp;
 }
 
-/** A Computer Basics module: practice on a Windows 11 computer. */
+/** A Computer Skills module: practice on a Windows 11 computer. */
 export interface PcModule extends ModuleBase<PcCtx> {
   app: 'pc';
-  course: 'pc';
+  course: 'pc' | 'pci';
   build(): PcState;
 }
 

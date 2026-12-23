@@ -4,13 +4,17 @@
  * with details, right-click menus, drag and drop, zip files, the USB drive, OneDrive status and
  * the Recycle Bin.
  */
-import { useEffect, useRef, useState } from 'react';
+import { Fragment, useEffect, useRef, useState } from 'react';
 import type React from 'react';
 import type { Api, MenuItem } from './ctx';
+import { bulkRename, groupOf, groupSort, ProDialogs, SidePane, winPath, type ProDialog } from './ExplorerPro';
+import { setPro } from './ProDesk';
+import { searchHits } from './search';
 import {
   BAD_CHARS,
   DOCS,
   USB,
+  addClip,
   baseName,
   childrenOf,
   copyTree,
@@ -54,10 +58,14 @@ const NAV: { path: string; label: string; icon: string }[] = [
   { path: '#pc', label: 'This PC', icon: '💻' },
 ];
 
+/** Archives open read-only, like folders. */
+const ARCHIVE = ['.zip', '.7z', '.tar'];
+const IN_ZIP = /\.(zip|7z|tar)\//;
+
 export function iconFor(name: string, e: Entry): string {
   if (e.kind === 'folder') return '📁';
   const x = extOf(name);
-  return x === '.pdf' ? '📕' : x === '.docx' ? '📘' : x === '.xlsx' || x === '.csv' ? '📗' : x === '.pptx' ? '📙' : x === '.zip' ? '🗜' : x === '.jpg' || x === '.png' ? '🖼' : x === '.exe' ? '⚙' : '📄';
+  return x === '.pdf' ? '📕' : x === '.docx' ? '📘' : x === '.xlsx' || x === '.csv' ? '📗' : x === '.pptx' ? '📙' : ARCHIVE.includes(x) ? '🗜' : x === '.mp4' ? '🎞' : x === '.jpg' || x === '.png' ? '🖼' : x === '.exe' ? '⚙' : '📄';
 }
 
 function CloudIcon({ c }: { c?: Entry['cloud'] }) {
@@ -108,7 +116,9 @@ export default function Explorer({ win, api }: { win: Win; api: Api }) {
   const anchor = useRef<string | null>(null);
 
   const usbIn = pc.usb === 'in';
-  const isZip = extOf(path) === '.zip' && !!pc.fs[path]?.zip;
+  const pro = pc.pro;
+  const [proDlg, setProDlg] = useState<ProDialog | null>(null);
+  const isZip = ARCHIVE.includes(extOf(path)) && !!pc.fs[path]?.zip;
   const special = path === '' || path.startsWith('#') || isZip;
   const { sort, desc, view, ext } = pc.exView;
 
@@ -162,6 +172,7 @@ export default function Explorer({ win, api }: { win: Win; api: Api }) {
   function items(): Item[] {
     const fs = pc.fs;
     const visible = (p: string) => driveOf(p) !== 'usb' || usbIn;
+    if (pro && ex.search.trim() && path !== '#recycle') return searchHits(fs, path, ex.search, pro.hidden, usbIn).map((p) => ({ path: p, name: baseName(p), e: fs[p] }));
     if (ex.search.trim() && !path.startsWith('#')) {
       const pre = path === '' ? '' : path + '/';
       return Object.keys(fs)
@@ -180,9 +191,10 @@ export default function Explorer({ win, api }: { win: Win; api: Api }) {
     }
     if (path === '#recycle') return pc.recycle.map((d, i) => ({ path: d.path, name: baseName(d.path), e: d.items[''], bin: i }));
     if (isZip) return Object.entries(fs[path].zip ?? {}).map(([n, e]) => ({ path: `${path}/${n}`, name: n, e, inZip: true }));
-    return childrenOf(fs, path).map((p) => ({ path: p, name: baseName(p), e: fs[p] }));
+    return childrenOf(fs, path).filter((p) => !fs[p].hidden || pro?.hidden).map((p) => ({ path: p, name: baseName(p), e: fs[p] }));
   }
 
+  const groupBy = pro && path !== '' && !path.startsWith('#') ? pro.groupBy : null;
   const sorted = (() => {
     const list = items();
     if (path === '' && !ex.search) return list;
@@ -192,6 +204,7 @@ export default function Explorer({ win, api }: { win: Win; api: Api }) {
       const r = k(a) < k(b) ? -1 : k(a) > k(b) ? 1 : 0;
       return desc ? -r : r;
     });
+    if (groupBy) list.sort((a, b) => groupSort(groupOf(groupBy, a.name, a.e), groupOf(groupBy, b.name, b.e)));
     return list;
   })();
 
@@ -219,7 +232,7 @@ export default function Explorer({ win, api }: { win: Win; api: Api }) {
     if (it.bin !== undefined) return;
     if (it.e.kind === 'folder' && !it.inZip) return go(it.path);
     if (it.inZip) return api.say('Files in a zip are read-only. Extract them first: right-click the zip › Extract All.');
-    if (extOf(it.path) === '.zip') return go(it.path);
+    if (ARCHIVE.includes(extOf(it.path))) return go(it.path);
     api.openPath(it.path);
   }
 
@@ -251,6 +264,17 @@ export default function Explorer({ win, api }: { win: Win; api: Api }) {
     if (!e) return setRenaming(null);
     const old = baseName(from);
     let name = text.trim();
+    if (pro && sel.length > 1 && sel.includes(from)) {
+      setRenaming(null);
+      const base = ext ? stem(name) : name;
+      if (!base || name === shownName(old, e, ext)) return;
+      if (BAD_CHARS.test(base)) return api.say('A file name can’t contain any of these characters: \\ / : * ? " < > |');
+      const list = sorted.map((i) => i.path).filter((p) => sel.includes(p));
+      const r = bulkRename(pc.fs, list, base);
+      api.set((s) => ({ ...s, fs: r.fs }), true);
+      setSel(r.to);
+      return api.cmd('bulkRename', `${list.length}|${base}`);
+    }
     if (!name || name === shownName(old, e, ext)) return setRenaming(null);
     if (BAD_CHARS.test(name)) return api.say('A file name can’t contain any of these characters: \\ / : * ? " < > |');
     if (e.kind === 'file' && !ext) name += extOf(old);
@@ -265,7 +289,7 @@ export default function Explorer({ win, api }: { win: Win; api: Api }) {
   }
 
   function del(paths = sel) {
-    const list = paths.filter((p) => pc.fs[p] && !p.includes('.zip/'));
+    const list = paths.filter((p) => pc.fs[p] && !IN_ZIP.test(p));
     if (!list.length) return;
     if (list.some((p) => driveOf(p) === 'usb')) return setDialog({ k: 'perm', paths: list });
     api.set(
@@ -293,16 +317,16 @@ export default function Explorer({ win, api }: { win: Win; api: Api }) {
   }
 
   function copy(op: 'copy' | 'cut', paths = sel) {
-    const list = paths.filter((p) => pc.fs[p] || p.includes('.zip/'));
+    const list = paths.filter((p) => pc.fs[p] || IN_ZIP.test(p));
     if (!list.length) return;
-    api.set((s) => ({ ...s, clip: { kind: 'files', op, paths: list }, clipHistory: [{ kind: 'files' as const, op, paths: list }, ...s.clipHistory].slice(0, 10) }));
+    api.set((s) => ({ ...s, clip: { kind: 'files', op, paths: list }, clipHistory: addClip(s.clipHistory, { kind: 'files', op, paths: list }) }));
     api.cmd(op, list.map(baseName).join('|'));
   }
 
   function paste(into = path) {
     const clip = pc.clip;
     if (clip?.kind !== 'files') return api.say('There’s nothing to paste. Copy (Ctrl + C) or cut (Ctrl + X) a file first.');
-    if (into === '' || into.startsWith('#') || extOf(into) === '.zip') return api.say('Open a folder to paste into, such as Documents.');
+    if (into === '' || into.startsWith('#') || ARCHIVE.includes(extOf(into))) return api.say('Open a folder to paste into, such as Documents.');
     transfer(clip.paths, into, clip.op === 'cut' ? 'move' : 'copy', 'paste');
     if (clip.op === 'cut') api.set((s) => ({ ...s, clip: null }));
   }
@@ -313,8 +337,8 @@ export default function Explorer({ win, api }: { win: Win; api: Api }) {
       let fs = s.fs;
       for (const p of paths) {
         if (into === p || into.startsWith(p + '/')) continue;
-        if (p.includes('.zip/')) {
-          const zip = p.slice(0, p.indexOf('.zip/') + 4);
+        if (IN_ZIP.test(p)) {
+          const zip = p.slice(0, p.search(IN_ZIP) + IN_ZIP.exec(p)![0].length - 1);
           const n = p.slice(zip.length + 1);
           const e = fs[zip]?.zip?.[n];
           if (!e) continue;
@@ -336,7 +360,20 @@ export default function Explorer({ win, api }: { win: Win; api: Api }) {
     if (into === path) setSel(done);
   }
 
-  function compress(paths = sel) {
+  function copyPath(paths = sel) {
+    if (!paths.length) return;
+    const clip = { kind: 'text' as const, text: paths.map(winPath).join('\n') };
+    api.set((s) => ({ ...s, clip, clipHistory: addClip(s.clipHistory, clip) }));
+    api.cmd('copyPath', paths.join('|'));
+  }
+  const setPane = (k: 'preview' | 'details') => {
+    if (!pro) return;
+    api.cmd('pane', pro.pane === k ? 'off' : k);
+    setPro(api, { pane: pro.pane === k ? null : k });
+    setDrop(null);
+  };
+
+  function compress(paths = sel, type = 'zip') {
     const list = paths.filter((p) => pc.fs[p]);
     if (!list.length || special) return;
     const zip: Record<string, Entry> = {};
@@ -345,7 +382,7 @@ export default function Explorer({ win, api }: { win: Win; api: Api }) {
         const e = pc.fs[q];
         if (e.kind === 'file') zip[q.slice(parentOf(p).length + 1)] = e;
       }
-    const name = uniqueName(pc.fs, path, `${stem(baseName(list[0]))}.zip`);
+    const name = uniqueName(pc.fs, path, `${stem(baseName(list[0]))}.${type}`);
     const size = Math.round(Object.values(zip).reduce((n, e) => n + (e.size ?? 0), 0) * 0.6);
     api.set((s) => ({ ...s, fs: { ...s.fs, [`${path}/${name}`]: { kind: 'file', modified: NOW, size, zip, ...(inOneDrive(path) ? { cloud: 'local' as const } : {}) } } }), true);
     setSel([`${path}/${name}`]);
@@ -431,6 +468,15 @@ export default function Explorer({ win, api }: { win: Win; api: Api }) {
   keyRef.current = (c: string) => {
     if (renaming) return false;
     switch (c) {
+      case 'Alt+P':
+      case 'Alt+Shift+P':
+        if (!pro) return false;
+        setPane(c === 'Alt+P' ? 'preview' : 'details');
+        return true;
+      case 'Ctrl+Shift+C':
+        if (!pro) return false;
+        copyPath();
+        return true;
       case 'Ctrl+Shift+N':
         newFolder();
         return true;
@@ -502,18 +548,26 @@ export default function Explorer({ win, api }: { win: Win; api: Api }) {
       return api.menu(e, [{ label: 'Restore', onClick: () => restore(idx) }, { label: 'Delete', onClick: () => setDialog({ k: 'empty' }) }]);
     }
     if (it.inZip) return api.menu(e, [{ label: 'Copy', onClick: () => copy('copy', list) }]);
-    const isZipFile = extOf(it.path) === '.zip';
+    const isZipFile = ARCHIVE.includes(extOf(it.path));
     const m: MenuItem[] = [{ label: 'Open', onClick: () => open(it) }];
     if (isZipFile) m.push({ label: 'Extract All…', onClick: () => setDialog({ k: 'extract', zip: it.path, dest: `${parentOf(it.path)}/${stem(baseName(it.path))}` }) });
     if (it.path === USB) m.push({ sep: true, label: '' }, { label: 'Eject', onClick: eject });
     m.push({ sep: true, label: '' }, { label: 'Cut', onClick: () => copy('cut', list) }, { label: 'Copy', onClick: () => copy('copy', list) });
+    if (pro) m.push({ label: 'Copy as path', onClick: () => copyPath(list) });
     if (it.e.kind === 'folder' && !special) m.push({ label: 'Paste', onClick: () => paste(it.path), disabled: pc.clip?.kind !== 'files' });
     if (!special || path === '#pc' || path === '') {
       if (!special) m.push({ label: 'Rename', onClick: () => startRename(it.path) }, { label: 'Delete', onClick: () => del(list) });
-      if (!special && !isZipFile) m.push({ label: 'Compress to ZIP file', onClick: () => compress(list) });
+      if (!special && !isZipFile)
+        m.push(
+          pro
+            ? { label: 'Compress to', sub: [{ label: 'ZIP file', onClick: () => compress(list) }, { label: '7z File', onClick: () => compress(list, '7z') }, { label: 'TAR File', onClick: () => compress(list, 'tar') }] }
+            : { label: 'Compress to ZIP file', onClick: () => compress(list) },
+        );
     }
     if (it.e.kind === 'folder') m.push({ sep: true, label: '' }, pc.quickAccess.includes(it.path) ? { label: 'Unpin from Quick access', onClick: () => pin(it.path, false) } : { label: 'Pin to Quick access', onClick: () => pin(it.path, true) });
     if (inOneDrive(it.path)) m.push({ sep: true, label: '' }, { label: 'Always keep on this device', checked: it.e.cloud === 'always', onClick: () => setCloud(list, it.e.cloud === 'always' ? 'local' : 'always') }, { label: 'Free up space', onClick: () => setCloud(list, 'online') });
+    if (pro && inOneDrive(it.path) && it.e.kind === 'file' && list.length === 1) m.push({ label: 'Version history', onClick: () => setProDlg({ k: 'versions', path: it.path }) }, { label: 'Manage access', onClick: () => setProDlg({ k: 'access', path: it.path }) });
+    if (pro && list.length === 1) m.push({ sep: true, label: '' }, { label: 'Scan with Microsoft Defender', onClick: () => api.open('security', { settings: { page: `virus|${it.path}` } }) });
     api.menu(e, m);
   }
 
@@ -564,7 +618,7 @@ export default function Explorer({ win, api }: { win: Win; api: Api }) {
     }
     setDragging(null);
     if (!list.length || !pc.fs[into] || pc.fs[into].kind !== 'folder') return;
-    const zipped = list.some((p) => p.includes('.zip/'));
+    const zipped = list.some((p) => IN_ZIP.test(p));
     const sameDrive = list.every((p) => driveOf(p) === driveOf(into));
     transfer(list, into, zipped || !sameDrive ? 'copy' : 'move', 'drop');
   };
@@ -636,7 +690,7 @@ export default function Explorer({ win, api }: { win: Win; api: Api }) {
             </span>
           ))}
         </div>
-        <input className="ex-search" placeholder={`Search ${folderLabel(path)}`} aria-label="Search" value={ex.search} onChange={(e) => setEx((x) => ({ ...x, search: e.target.value, sel: [] }))} onBlur={() => ex.search && api.cmd('search', ex.search)} />
+        <input className="ex-search" placeholder={`Search ${folderLabel(path)}`} aria-label="Search" value={ex.search} onChange={(e) => setEx((x) => ({ ...x, search: e.target.value, sel: [] }))} onBlur={() => ex.search && api.cmd('search', ex.search)} onKeyDown={(e) => pro && e.key === 'Enter' && ex.search && api.cmd('search', ex.search)} />
       </div>
       <div className="ex-cmd" role="toolbar" aria-label="Command bar">
         <div className="ex-dd">
@@ -655,7 +709,7 @@ export default function Explorer({ win, api }: { win: Win; api: Api }) {
         {toolBtn('Cut (Ctrl + X)', '✂', () => copy('cut'), !sel.length || special)}
         {toolBtn('Copy (Ctrl + C)', '⧉', () => copy('copy'), !sel.length || (special && !isZip))}
         {toolBtn('Paste (Ctrl + V)', '📋', () => paste(), pc.clip?.kind !== 'files' || !canWrite)}
-        {toolBtn('Rename (F2)', '✎', () => startRename(), sel.length !== 1 || special)}
+        {toolBtn('Rename (F2)', '✎', () => startRename(), (pro ? !sel.length : sel.length !== 1) || special)}
         {toolBtn('Delete', '🗑', () => del(), !sel.length || special)}
         <span className="ex-div" />
         <div className="ex-dd">
@@ -677,6 +731,24 @@ export default function Explorer({ win, api }: { win: Win; api: Api }) {
               <button type="button" role="menuitemradio" aria-checked={desc} onClick={() => setView({ desc: true }, 'sortDir')}>
                 {desc ? '● ' : ''}Descending
               </button>
+              {pro && (
+                <>
+                  <hr />
+                  <div className="ex-menu-h">Group by</div>
+                  {(
+                    [
+                      [null, '(None)'],
+                      ['type', 'Type'],
+                      ['modified', 'Date modified'],
+                    ] as const
+                  ).map(([k, l]) => (
+                    <button key={l} type="button" role="menuitemradio" aria-label={`Group by ${l}`} aria-checked={pro.groupBy === k} onClick={() => (setPro(api, { groupBy: k }), api.cmd('groupBy', k ?? 'none'), setDrop(null))}>
+                      {pro.groupBy === k ? '● ' : ''}
+                      {l}
+                    </button>
+                  ))}
+                </>
+              )}
             </div>
           )}
         </div>
@@ -692,11 +764,27 @@ export default function Explorer({ win, api }: { win: Win; api: Api }) {
               <button type="button" role="menuitemradio" aria-checked={view === 'details'} onClick={() => setView({ view: 'details' }, 'view')}>
                 {view === 'details' ? '● ' : ''}Details
               </button>
+              {pro && (
+                <>
+                  <hr />
+                  <button type="button" role="menuitemcheckbox" aria-checked={pro.pane === 'details'} onClick={() => setPane('details')}>
+                    {pro.pane === 'details' ? '✓ ' : ''}Details pane <kbd>Alt+Shift+P</kbd>
+                  </button>
+                  <button type="button" role="menuitemcheckbox" aria-checked={pro.pane === 'preview'} onClick={() => setPane('preview')}>
+                    {pro.pane === 'preview' ? '✓ ' : ''}Preview pane <kbd>Alt+P</kbd>
+                  </button>
+                </>
+              )}
               <hr />
               <div className="ex-menu-h">Show</div>
               <button type="button" role="menuitemcheckbox" aria-checked={ext} onClick={() => setView({ ext: !ext }, 'showExt')}>
                 {ext ? '✓ ' : ''}File name extensions
               </button>
+              {pro && (
+                <button type="button" role="menuitemcheckbox" aria-checked={pro.hidden} onClick={() => (setPro(api, { hidden: !pro.hidden }), api.cmd('hiddenItems', pro.hidden ? 'off' : 'on'), setDrop(null))}>
+                  {pro.hidden ? '✓ ' : ''}Hidden items
+                </button>
+              )}
             </div>
           )}
         </div>
@@ -765,9 +853,14 @@ export default function Explorer({ win, api }: { win: Win; api: Api }) {
                 </tr>
               </thead>
               <tbody>
-                {sorted.map((it) => (
+                {sorted.map((it, i) => (
+                  <Fragment key={it.path + (it.bin ?? '')}>
+                  {groupBy && (i === 0 || groupOf(groupBy, it.name, it.e) !== groupOf(groupBy, sorted[i - 1].name, sorted[i - 1].e)) && (
+                    <tr className="ex-grouprow">
+                      <td colSpan={4}>⌄ {groupOf(groupBy, it.name, it.e)}</td>
+                    </tr>
+                  )}
                   <tr
-                    key={it.path + (it.bin ?? '')}
                     className={`ex-row ${sel.includes(it.path) ? 'sel' : ''} ${pc.clip?.kind === 'files' && pc.clip.op === 'cut' && pc.clip.paths.includes(it.path) ? 'cut' : ''}`}
                     aria-selected={sel.includes(it.path)}
                     draggable={!renaming}
@@ -790,6 +883,7 @@ export default function Explorer({ win, api }: { win: Win; api: Api }) {
                     <td>{typeName(it.name, it.e)}</td>
                     <td>{it.e.kind === 'file' ? fmtSize(it.e.size) : ''}</td>
                   </tr>
+                  </Fragment>
                 ))}
               </tbody>
             </table>
@@ -818,9 +912,11 @@ export default function Explorer({ win, api }: { win: Win; api: Api }) {
           )}
           {!sorted.length && <p className="ex-empty">{ex.search ? 'No items match your search.' : binView ? 'The Recycle Bin is empty.' : 'This folder is empty.'}</p>}
         </div>
+        {pro?.pane && <SidePane kind={pro.pane} path={selItems.length === 1 ? selItems[0].path : undefined} e={selItems.length === 1 ? selItems[0].e : undefined} count={selItems.length} />}
       </div>
       <div className="ex-status">{status}</div>
 
+      {proDlg && <ProDialogs dlg={proDlg} api={api} onClose={() => setProDlg(null)} />}
       {dialog && (
         <div className="pc-dlg-back" onClick={() => setDialog(null)}>
           <div className="pc-dlg" role="dialog" aria-modal onClick={(e) => e.stopPropagation()}>
