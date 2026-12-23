@@ -23,6 +23,7 @@ how the owner likes to work, the house rules, and where things stand.
 | Word Basics | `#/word` | `w1`–`w6` | `src/word/WordEditor.tsx` |
 | Word Intermediate | `#/wordi` | `wi1`–`wi6` | the same Word editor, with `desktop: true` |
 | PowerPoint Basics | `#/ppt` | `p1`–`p6` | `src/ppt/PptEditor.tsx` |
+| PowerPoint Intermediate | `#/ppti` | `pi1`–`pi6` | the same PowerPoint editor, with `desktop: true` |
 | Power BI Basics | `#/pbi` | `b1`–`b7` | `src/pbi/PbiEditor.tsx` |
 | Power Apps Basics | `#/pa` | `c1`–`c7` | `src/pa/PaEditor.tsx` |
 
@@ -41,7 +42,7 @@ Courses added since then are listed under the gaps below; see `git log` for the 
 - Power BI Basics (`b1`–`b7`) was added after this handover. See "Power BI practice" below.
 - Power Apps Basics (`c1`–`c7`) was added after that. See "Power Apps practice" below.
 - Computer Basics (`d1`–`d6`) came next, and is listed first on the home page. See "Computer Basics practice" below.
-- Three intermediate courses follow (Dec 2026), from the owner's three decks. Word Intermediate is in. See "Word Intermediate" below.
+- Three intermediate courses follow (Dec 2026), from the owner's three decks. Word Intermediate and PowerPoint Intermediate are in. See their sections below.
 - The main bundle is over 1 MB (Vite warns about chunk size). The editors are already lazy;
   the course data and the Sinhala translations are not.
 - In the browser preview pane, keyboard Ctrl+V can't read the clipboard. To test a paste,
@@ -125,6 +126,19 @@ npm run build
 - A header or footer belongs to the first section it's linked to; edits go to that owner.
 - `src/course/wiData.ts` has the documents and shared checks; `wordi.course.test.ts` solves every task.
 - The deck's Ctrl + Shift + C / V for formatting is the old shortcut; current Word uses Ctrl + Alt + C / V.
+
+### PowerPoint Intermediate (`src/ppt`, `desktop: true`)
+
+- A deck with `desktop: true` gets the desktop features: Slide Master and Record tabs, charts, video, Zoom, sections,
+  Merge Shapes, custom shows, Presenter View. PowerPoint Basics decks don't set it and are unchanged.
+- `plus.ts` holds the model functions, `plusRun.ts` the commands, `PptPlusRibbon.tsx` the ribbon groups, `PptPlus.tsx` the
+  dialogs, panes and Record screen, `PlusBody.tsx` the new object types, `ShowPlus.tsx` the show and Presenter View.
+- Slide Master view edits a temporary deck: `intoMaster` turns the master and layouts into slides, `outOfMaster` writes
+  every change back to the real deck. In this view `deck.inMaster` is set and `realRef` holds the real deck.
+- `Obj.num` keeps an object's default name (“Title 3”) when the order changes; `keepNames` sets it on each commit.
+- Morph matches by `!!name` first, then by the same kind and content (`morphFrom`).
+- Recording is simulated: no camera or microphone is ever opened, and exports make no file.
+- `src/course/piData.ts` has the decks and shared checks; `ppti.course.test.ts` solves every task.
 
 ### PowerPoint editor (`src/ppt`)
 

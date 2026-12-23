@@ -71,7 +71,9 @@ import {
   CursorClickRegular,
 } from '@fluentui/react-icons';
 import { Btn, ColorBtn, Col, Group, MenuBtn, Row, SplitBig, keepFocus, placeMenu, useOutsideClose } from '../grid/Ribbon';
-import { LAYOUTS, THEMES, type Anim, type Deck, type Obj, type Transition } from './model';
+import { layoutNames, palette } from './plus';
+import { MASTER_TABS, PlusGroups, plusCtx } from './PptPlusRibbon';
+import { THEMES, variantOf, type Anim, type Deck, type Obj, type Transition } from './model';
 
 export interface PState {
   name: string;
@@ -95,13 +97,17 @@ export interface PState {
   pane: string | null;
   notes: boolean;
   view: string;
+  /** Desktop app: the slide on screen, the chart bar picked, Animation Painter */
+  slide?: string;
+  point?: string | null;
+  animPainter?: boolean;
 }
 
 export type Run = (name: string, arg?: string) => void;
 
 const TABS = ['File', 'Home', 'Insert', 'Design', 'Transitions', 'Animations', 'Slide Show', 'Review', 'View'] as const;
 const CTX = ['Shape Format', 'Picture Format', 'Graphics Format', 'Table Design', 'Table Layout', 'SmartArt Design'] as const;
-type Tab = (typeof TABS)[number] | (typeof CTX)[number];
+type Tab = string;
 
 export const PFONTS = ['Aptos', 'Calibri', 'Arial', 'Century Gothic', 'Segoe UI', 'Trebuchet MS', 'Georgia', 'Times New Roman', 'Comic Sans MS'];
 export const PSIZES = [10, 12, 14, 16, 18, 20, 24, 28, 32, 36, 40, 44, 48, 54, 60];
@@ -109,6 +115,8 @@ const FONT_COLORS = ['#C00000', '#FF0000', '#0070C0', '#1E7145', '#7030A0', '#00
 const FILLS = ['#156082', '#E97132', '#196B24', '#0F9ED5', '#A02B93', '#4EA72E', '#7F7F7F', '#000000'];
 const EFFECTS: Transition['effect'][] = ['None', 'Fade', 'Push', 'Wipe', 'Morph'];
 const ANIMS: (Anim['effect'] | 'None')[] = ['None', 'Appear', 'Fade', 'Fly In', 'Zoom'];
+/** Emphasis, exit and a motion path, in the desktop app */
+const ANIMS_PLUS: typeof ANIMS = [...ANIMS, 'Pulse', 'Fade Out', 'Lines'];
 
 /** A gallery of big toggle tiles (themes, transitions, animations). */
 function Tiles<T extends string>({ items, on, pick, label, render }: { items: T[]; on: (t: T) => boolean; pick: (t: T) => void; label: string; render?: (t: T) => React.ReactNode }) {
@@ -182,7 +190,11 @@ export default function PptRibbon({ s, run, title, tab, setTab }: { s: PState; r
   if (kinds.has('icon')) ctxTabs.push('Graphics Format');
   if (one?.kind === 'table') ctxTabs.push('Table Design', 'Table Layout');
   if (one?.kind === 'smart') ctxTabs.push('SmartArt Design');
-  const shown: Tab = (CTX as readonly string[]).includes(tab) && !ctxTabs.includes(tab as Tab) ? 'Home' : (tab as Tab);
+  const desk = !!s.deck.desktop;
+  const inMaster = !!s.deck.inMaster;
+  if (desk) ctxTabs.push(...plusCtx(s));
+  const tabs: string[] = inMaster ? MASTER_TABS : desk ? TABS.flatMap((t) => (t === 'Review' ? ['Record', t] : [t])) : [...TABS];
+  const shown: Tab = tabs.includes(tab) || ctxTabs.includes(tab) || (!desk && !(CTX as readonly string[]).includes(tab)) ? tab : inMaster ? 'Slide Master' : 'Home';
 
   const later = (f: string, w: string) => run('later', `${f}|${w}`);
   const L = (label: string, icon: React.ReactNode, where = 'the PowerPoint desktop app', big = false) => (
@@ -200,7 +212,7 @@ export default function PptRibbon({ s, run, title, tab, setTab }: { s: PState; r
     </button>
   );
 
-  const layouts = (cmd: string) => LAYOUTS.map((l) => ({ label: l, icon: <SlideLayoutRegular />, onClick: () => run(cmd, l) }));
+  const layouts = (cmd: string) => layoutNames(s.deck).map((l) => ({ label: l, icon: <SlideLayoutRegular />, onClick: () => run(cmd, l) }));
   const arrange = (
     <MenuBtn
       icon={<LayerRegular />}
@@ -342,7 +354,7 @@ export default function PptRibbon({ s, run, title, tab, setTab }: { s: PState; r
             {shapes}
             {B('Icons', <IconsRegular />, 'Icons\nSimple pictures you can recolour.', 'icons')}
             {B('SmartArt', <FlowchartRegular />, 'SmartArt\nA process, cycle or list diagram.', 'smart', 'process')}
-            {L('Chart', <DataBarVerticalRegular />, 'the PowerPoint desktop app (Insert > Chart)', true)}
+            {!desk && L('Chart', <DataBarVerticalRegular />, 'the PowerPoint desktop app (Insert > Chart)', true)}
           </Group>
           <Group name="Text">{B('Text Box', <TextboxRegular />, 'Text Box\nFor extra text. Titles go in the title placeholder.', 'textbox')}</Group>
           <Group name="Comments">{B('Comment', <CommentAddRegular />, 'New Comment (Ctrl + Alt + M)', 'comment')}</Group>
@@ -427,7 +439,7 @@ export default function PptRibbon({ s, run, title, tab, setTab }: { s: PState; r
           <Group name="Preview">{B('Preview', <PlayRegular />, 'Preview the animations on this slide', 'previewAnim')}</Group>
           <Group name="Animation">
             {s.sel.length ? (
-              <Tiles label="Animations" items={ANIMS} on={(e) => (e === 'None' ? !a : a?.effect === e)} pick={(e) => run('anim', e)} render={(e) => <span className={`pp-tile-ico an-${e.replace(' ', '').toLowerCase()}`} />} />
+              <Tiles label="Animations" items={desk ? ANIMS_PLUS : ANIMS} on={(e) => (e === 'None' ? !a : a?.effect === e)} pick={(e) => run('anim', e)} render={(e) => <span className={`pp-tile-ico an-${e.replace(' ', '').toLowerCase()}`} />} />
             ) : (
               <p className="pp-hint">Select a placeholder, picture or shape on the slide first.</p>
             )}
@@ -491,7 +503,7 @@ export default function PptRibbon({ s, run, title, tab, setTab }: { s: PState; r
             {B('Reading View', <BookOpenRegular />, 'Reading View\nClick through the deck in this window.', 'view', 'reading', s.view === 'reading')}
           </Group>
           <Group name="Show">{B('Notes', <NotepadRegular />, 'Notes\nShow or hide the notes pane under the slide.', 'notes', undefined, s.notes)}</Group>
-          <Group name="Master Views">{L('Slide Master', <SlideLayoutRegular />, 'the PowerPoint desktop app (View > Slide Master)', true)}</Group>
+          {!desk && <Group name="Master Views">{L('Slide Master', <SlideLayoutRegular />, 'the PowerPoint desktop app (View > Slide Master)', true)}</Group>}
         </>
       );
       break;
@@ -503,7 +515,7 @@ export default function PptRibbon({ s, run, title, tab, setTab }: { s: PState; r
             {B('Text Box', <TextboxRegular />, 'Text Box', 'textbox')}
           </Group>
           <Group name="Shape Styles">
-            <ColorBtn icon={<ColorFillRegular />} label="Shape Fill" tip="Shape Fill" colors={FILLS} initial="#156082" noneLabel="No Fill" apply={(c) => run('fill', c ?? '')} />
+            <ColorBtn icon={<ColorFillRegular />} label="Shape Fill" tip="Shape Fill" colors={desk ? [...new Set([...palette(s.deck), ...FILLS])] : FILLS} initial="#156082" noneLabel="No Fill" apply={(c) => run('fill', c ?? '')} />
           </Group>
           <Group name="Arrange">
             {arrange}
@@ -524,7 +536,7 @@ export default function PptRibbon({ s, run, title, tab, setTab }: { s: PState; r
       body = (
         <>
           <Group name="Graphics Styles">
-            <ColorBtn icon={<ColorFillRegular />} label="Graphics Fill" tip={'Graphics Fill\nRecolour the icon. Theme colours match the deck.'} colors={[s.deck && THEMES.find((t) => t.id === s.deck.theme)!.variants[s.deck.variant].accent, ...FILLS]} initial={THEMES.find((t) => t.id === s.deck.theme)!.variants[s.deck.variant].accent} apply={(c) => run('fill', c ?? '')} />
+            <ColorBtn icon={<ColorFillRegular />} label="Graphics Fill" tip={'Graphics Fill\nRecolour the icon. Theme colours match the deck.'} colors={[variantOf(s.deck).accent, ...FILLS]} initial={variantOf(s.deck).accent} apply={(c) => run('fill', c ?? '')} />
           </Group>
           <Group name="Accessibility">{altBtn}</Group>
           <Group name="Arrange">{arrange}</Group>
@@ -639,7 +651,7 @@ export default function PptRibbon({ s, run, title, tab, setTab }: { s: PState; r
         </button>
       </div>
       <div className="rb-tabs" role="tablist">
-        {[...TABS, ...ctxTabs].map((t) => (
+        {[...tabs, ...ctxTabs].map((t) => (
           <button
             key={t}
             type="button"
@@ -653,7 +665,10 @@ export default function PptRibbon({ s, run, title, tab, setTab }: { s: PState; r
           </button>
         ))}
       </div>
-      <div className="rb-body">{body}</div>
+      <div className="rb-body">
+        {body}
+        {desk && <PlusGroups tab={shown} s={s} run={run} big={!compact} />}
+      </div>
     </div>
   );
 }

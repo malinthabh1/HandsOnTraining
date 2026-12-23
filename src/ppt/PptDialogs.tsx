@@ -20,7 +20,7 @@ function PaneHead({ title, onClose }: { title: string; onClose: () => void }) {
 }
 
 /** File: the backstage view. */
-export function PptBackstage({ name, cloud, onClose, run }: { name: string; cloud: boolean; onClose: () => void; run: (cmd: string, arg?: string) => void }) {
+export function PptBackstage({ name, cloud, mb, onClose, run }: { name: string; cloud: boolean; /** File size, in the desktop app */ mb?: number; onClose: () => void; run: (cmd: string, arg?: string) => void }) {
   const item = (label: string, cmd: string, arg?: string, sub?: string) => (
     <button
       type="button"
@@ -50,10 +50,14 @@ export function PptBackstage({ name, cloud, onClose, run }: { name: string; clou
           {item('Save As', 'saveAs', undefined, 'Save a copy to OneDrive or this PC')}
           {item('Rename', 'rename', undefined, 'Change the file name')}
           {item('Export: Download as PDF', 'pdf', undefined, 'A read-only copy to send or print')}
+          {mb !== undefined && item('Export: Create a Video', 'dlg', 'video', 'MP4 with timings, narration and animations')}
+          {mb !== undefined && item('Export: Create Handouts', 'dlg', 'handouts', 'Slides and notes in an editable Word document')}
+          {mb !== undefined && item('Info: Inspect Document', 'dlg', 'inspect', 'Find comments, notes and personal information')}
+          {mb !== undefined && item('Info: Compress Media', 'dlg', 'compress', `The file is about ${mb} MB`)}
           {item('Print', 'print', undefined, 'Full page slides, notes pages or handouts')}
           {item('Share', 'share', undefined, 'Specific people, Can edit or Can view')}
           {item('Info: Version History', 'versions', undefined, 'View or restore earlier versions')}
-          {item('Open in Desktop App', 'later', 'Open in Desktop App|PowerPoint for the web', 'Same file, same place')}
+          {mb === undefined && item('Open in Desktop App', 'later', 'Open in Desktop App|PowerPoint for the web', 'Same file, same place')}
         </div>
       </div>
     </div>
@@ -137,8 +141,8 @@ export function PptPrintDialog({ deck, onClose, onPrint }: { deck: Deck; onClose
 }
 
 /** Insert › Pictures (stock images) or Insert › Icons. */
-export function PickDialog({ kind, onClose, onInsert }: { kind: 'stock' | 'icon'; onClose: () => void; onInsert: (ids: string[]) => void }) {
-  const items = kind === 'stock' ? Object.entries(STOCK).map(([id, p]) => [id, p.label, p.src] as const) : Object.entries(ICONS).map(([id, p]) => [id, p.label, iconSrc(id)] as const);
+export function PickDialog({ kind, logo, onClose, onInsert }: { kind: 'stock' | 'icon'; logo?: boolean; onClose: () => void; onInsert: (ids: string[]) => void }) {
+  const items = kind === 'stock' ? Object.entries(STOCK).filter(([id]) => logo || !id.startsWith('logo')).map(([id, p]) => [id, p.label, p.src] as const) : Object.entries(ICONS).map(([id, p]) => [id, p.label, iconSrc(id)] as const);
   const [pick, setPick] = useState<string[]>([]);
   const toggle = (id: string) => setPick((p) => (p.includes(id) ? p.filter((x) => x !== id) : kind === 'stock' ? [id] : [...p, id]));
   return (

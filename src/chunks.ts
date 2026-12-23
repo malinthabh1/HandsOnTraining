@@ -22,7 +22,7 @@ export function prefetchFor(course: string | undefined) {
     const quiet = (p: Promise<unknown>) => p.catch(() => undefined);
     quiet(loadModulePage());
     if (course === 'word' || course === 'wordi') quiet(loadWordEditor());
-    else if (course === 'ppt') quiet(loadPptEditor());
+    else if (course === 'ppt' || course === 'ppti') quiet(loadPptEditor());
     else if (course === 'pbi') quiet(loadPbiEditor());
     else if (course === 'pa') quiet(loadPaEditor());
     else if (course === 'pc') quiet(loadPcEditor());

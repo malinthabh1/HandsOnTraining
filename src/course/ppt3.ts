@@ -73,9 +73,9 @@ const ppt3: PptModule = {
       title: 'Put the figures in a table',
       steps: [
         'Go to **Output by line**. Copy the lines of the figures text box: click in it, [[Ctrl + A]], [[Ctrl + C]].',
+        'Click the border of the text box and press [[Delete]].',
         'Click **Insert › Table** and pick **4 × 6**.',
         'Click the first cell and paste ([[Ctrl + V]]): the figures fill the table.',
-        'Select the old text box border and press [[Delete]].',
       ],
       hints: ['The lines are tab-separated, so each value lands in its own cell.', 'You can also type the values; Tab moves to the next cell.'],
       success: 'A table makes exact figures easy to read and compare.',
@@ -99,10 +99,11 @@ const ppt3: PptModule = {
       steps: [
         'On **Highlights**, select the bullets box and drag its left edge to the right to make room.',
         'Click **Insert › Icons** and add three icons: one per highlight.',
+        'Drag each icon beside its highlight, one below the other.',
         'Give them a theme colour: **Graphics Format › Graphics Fill**.',
         'Select all three (Shift + click) and click **Arrange › Align › Align Left**.',
       ],
-      hints: ['Drag each icon beside its bullet first, then align them.', 'Ctrl + D duplicates a selected icon.'],
+      hints: ['New icons appear side by side in the middle of the slide.', 'Ctrl + D duplicates a selected icon.'],
       success: 'The icons line up and match the theme.',
       check: checkIcons,
     },

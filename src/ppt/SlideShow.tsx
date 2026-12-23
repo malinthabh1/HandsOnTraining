@@ -6,14 +6,16 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { ShowAction } from './ctx';
 import { paraText, type Deck, type Slide } from './model';
+import { animOrder } from './plus';
 import SlideView, { type Reveal } from './SlideView';
 
 /** The clicks a slide's animations take: each click reveals one or more objects or paragraphs. */
 export function buildSteps(s: Slide): { id: string; para?: number }[][] {
   const steps: { id: string; para?: number }[][] = [];
-  for (const o of s.objs) {
-    if (!o.anim) continue;
-    const items = o.anim.byPara && o.paras ? o.paras.flatMap((p, i) => (paraText(p).trim() ? [{ id: o.id, para: i }] : [])) : [{ id: o.id }];
+  for (const o of animOrder(s)) {
+    // A triggered animation waits for a click on its trigger, outside the click order.
+    if (!o.anim || o.anim.trigger) continue;
+    const items = o.anim.byCat && o.chart ? o.chart.cats.map((_, i) => ({ id: o.id, para: i })) : o.anim.byPara && o.paras ? o.paras.flatMap((p, i) => (paraText(p).trim() ? [{ id: o.id, para: i }] : [])) : [{ id: o.id }];
     items.forEach((it, i) => {
       // With / After Previous join the click before (the first paragraph only: the rest each take a click).
       if (i === 0 && o.anim!.start !== 'click' && steps.length) steps[steps.length - 1].push(it);

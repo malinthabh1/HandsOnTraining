@@ -8,7 +8,8 @@ import { MISSPELLINGS, runsOf, tidyRuns, type CommentData, type Run } from '../w
 
 export type { Run };
 
-export type LayoutName = 'Title Slide' | 'Title and Content' | 'Section Header' | 'Two Content' | 'Comparison' | 'Title Only' | 'Blank';
+/** The built-in layouts, or the name of a layout made in the Slide Master. */
+export type LayoutName = 'Title Slide' | 'Title and Content' | 'Section Header' | 'Two Content' | 'Comparison' | 'Title Only' | 'Blank' | (string & {});
 export const LAYOUTS: LayoutName[] = ['Title Slide', 'Title and Content', 'Section Header', 'Two Content', 'Comparison', 'Title Only', 'Blank'];
 
 export type TAlign = 'left' | 'center' | 'right';
@@ -22,14 +23,68 @@ export interface TPara {
   bullet?: boolean;
 }
 
-export type ObjKind = 'title' | 'subtitle' | 'body' | 'text' | 'shape' | 'pic' | 'icon' | 'table' | 'smart';
+export type ObjKind = 'title' | 'subtitle' | 'body' | 'text' | 'shape' | 'pic' | 'icon' | 'table' | 'smart' | DeskKind;
+/** Desktop app only: an empty picture, chart or table placeholder, and the objects the intermediate course adds */
+export type DeskKind = 'ph' | 'chart' | 'video' | 'zoom' | 'cameo';
+/** What an inserted placeholder is for (Slide Master › Insert Placeholder) */
+export type PhType = 'content' | 'text' | 'picture' | 'chart' | 'table';
 export type ShapeKind = 'rect' | 'round' | 'oval' | 'arrow';
 
 export interface Anim {
-  effect: 'Appear' | 'Fade' | 'Fly In' | 'Zoom';
+  effect: 'Appear' | 'Fade' | 'Fly In' | 'Zoom' | 'Pulse' | 'Fade Out' | 'Lines';
   /** Reveal a text object one paragraph at a time */
   byPara: boolean;
   start: 'click' | 'with' | 'after';
+  /** Seconds the effect lasts, and waits before it starts */
+  dur?: number;
+  delay?: number;
+  /** Plays when this object is clicked, instead of in the click order */
+  trigger?: string;
+  /** Place in the Animation Pane; left out, the order of the objects */
+  seq?: number;
+  /** A chart that builds up one category at a time */
+  byCat?: boolean;
+}
+
+export interface ChartData {
+  type: 'bar' | 'col' | 'line';
+  cats: string[];
+  series: { name: string; vals: number[]; fill?: string }[];
+  /** Colours of single bars: "series,category" → colour */
+  points?: Record<string, string>;
+  title: boolean;
+  labels: boolean;
+  gridlines: boolean;
+  axis: boolean;
+  legend: boolean;
+}
+
+export interface VideoData {
+  src: string;
+  /** Seconds */
+  len: number;
+  from: number;
+  to: number;
+  auto: boolean;
+  fadeIn: number;
+  fadeOut: number;
+  captions?: boolean;
+}
+
+/** Ctrl + K, action buttons and Zoom: where a click goes in the show. */
+export interface ObjLink {
+  k: 'slide' | 'url' | 'file' | 'next' | 'prev' | 'first' | 'show';
+  /** Slide id, address, file name or custom show id */
+  to?: string;
+}
+
+export interface MergePart {
+  shape: ShapeKind;
+  /** In % of the merged shape */
+  x: number;
+  y: number;
+  w: number;
+  h: number;
 }
 
 export interface TCell {
@@ -70,12 +125,41 @@ export interface Obj {
   anim?: Anim;
   /** Objects grouped with Ctrl + G share a group id */
   group?: string;
+  /* ---- desktop app (the intermediate course) ---- */
+  /** Number in its default name (“Title 3”), kept when the order changes */
+  num?: number;
+  /** Name in the Selection Pane */
+  name?: string;
+  /** Hidden with the eye in the Selection Pane */
+  off?: boolean;
+  /** Degrees */
+  rot?: number;
+  ph?: PhType;
+  /** The object this one was copied from: Morph pairs them */
+  mid?: string;
+  chart?: ChartData;
+  video?: VideoData;
+  merge?: { op: 'union' | 'combine' | 'intersect' | 'subtract'; parts: MergePart[] };
+  crop?: { shape?: ShapeKind; ratio?: string };
+  noBg?: boolean;
+  link?: ObjLink;
+  zoom?: { k: 'section' | 'slide'; to: string; ret: boolean };
 }
 
 export interface Transition {
   effect: 'None' | 'Fade' | 'Push' | 'Wipe' | 'Morph';
   /** Seconds */
   dur: number;
+  /** Morph › Effect Options */
+  opt?: 'objects' | 'words' | 'chars';
+}
+
+export interface Footer {
+  date?: boolean;
+  num?: boolean;
+  text?: string;
+  /** Don't show on title slide */
+  notTitle?: boolean;
 }
 
 export interface Slide {
@@ -87,6 +171,14 @@ export interface Slide {
   transition?: Transition;
   /** A Designer suggestion picked for this slide */
   design?: string;
+  /** The section the slide is in */
+  sec?: string;
+  footer?: Footer;
+  /** Seconds before the show moves on by itself (Rehearse Timings) */
+  timing?: number;
+  rec?: { secs: number; cam: boolean; at: number };
+  /** Reused with its own look kept */
+  look?: { theme: string; variant: number };
 }
 
 export interface PComment extends CommentData {
@@ -104,6 +196,32 @@ export interface Deck {
   variant: number;
   slides: Slide[];
   comments: PComment[];
+  /* ---- desktop app (the intermediate course) ---- */
+  desktop?: boolean;
+  /** The Slide Master first, then its layouts. A sheet is a slide whose placeholders are the layout. */
+  master?: Slide[];
+  /** Set on the copy of the deck the editor works on in Slide Master view */
+  inMaster?: boolean;
+  colors?: { name: string; title: string; accents: string[] };
+  fonts?: { name: string; head: string; body: string };
+  footer?: Footer;
+  sections?: { id: string; name: string; closed?: boolean }[];
+  guides?: { on: boolean; v: number[]; h: number[] };
+  shows?: { id: string; name: string; slides: string[] }[];
+  setup?: ShowSetup;
+  compress?: string;
+  label?: string;
+  props?: { author: string; company: string };
+  type?: 'pptx' | 'potx';
+}
+
+export interface ShowSetup {
+  loop: boolean;
+  kiosk: boolean;
+  timings: boolean;
+  presenter: boolean;
+  monitor: string;
+  subtitles?: string;
 }
 
 /* ------------------------------------------------------------------ themes */
@@ -182,10 +300,14 @@ export const THEMES: Theme[] = [
   },
 ];
 
-export const themeOf = (d: Deck): Theme => THEMES.find((t) => t.id === d.theme) ?? THEMES[0];
+export const themeOf = (d: Deck): Theme => {
+  const t = THEMES.find((x) => x.id === d.theme) ?? THEMES[0];
+  return d.fonts ? { ...t, font: d.fonts.body, head: d.fonts.head } : t;
+};
 export const variantOf = (d: Deck): Variant => {
   const t = themeOf(d);
-  return t.variants[d.variant] ?? t.variants[0];
+  const v = t.variants[d.variant] ?? t.variants[0];
+  return d.colors ? { ...v, title: d.colors.title, accent: d.colors.accents[0], band: d.colors.title } : v;
 };
 
 /* -------------------------------------------------------------- building */
@@ -197,7 +319,7 @@ export const newId = (p = 'o') => `${p}${Date.now().toString(36)}${(seq++).toStr
 export const tp = (text: string, lvl = 0, align?: TAlign): TPara => ({ runs: runsOf(text), lvl, ...(align ? { align } : {}) });
 export const paraText = (p: TPara) => p.runs.map((r) => r.t).join('');
 export const objText = (o: Obj) => (o.paras ?? []).map(paraText).join('\n');
-export const isPlaceholder = (o: Obj) => o.kind === 'title' || o.kind === 'subtitle' || o.kind === 'body';
+export const isPlaceholder = (o: Obj) => o.kind === 'title' || o.kind === 'subtitle' || o.kind === 'body' || o.kind === 'ph';
 export const isTextual = (o: Obj) => isPlaceholder(o) || o.kind === 'text' || o.kind === 'shape';
 
 /** Font size in points a paragraph shows at, before any size of its own. */
@@ -209,7 +331,7 @@ export function baseSize(o: Obj, lvl: number, layout?: LayoutName): number {
   return 18;
 }
 
-type Slot = Pick<Obj, 'kind' | 'x' | 'y' | 'w' | 'h'>;
+export type Slot = Pick<Obj, 'kind' | 'x' | 'y' | 'w' | 'h' | 'ph'>;
 
 /** The placeholders a layout puts on a slide. */
 export function layoutSlots(layout: LayoutName): Slot[] {
@@ -233,40 +355,41 @@ export function layoutSlots(layout: LayoutName): Slot[] {
       return [title, { kind: 'subtitle', x: 6, y: 23, w: 43, h: 9 }, { kind: 'body', x: 6, y: 33, w: 43, h: 59 }, { kind: 'subtitle', x: 51, y: 23, w: 43, h: 9 }, { kind: 'body', x: 51, y: 33, w: 43, h: 59 }];
     case 'Title Only':
       return [title];
-    case 'Blank':
+    default:
       return [];
   }
 }
 
-export function makeSlide(layout: LayoutName, fill: Partial<Record<'title' | 'subtitle' | 'body', TPara[]>> = {}, extra: Partial<Slide> = {}): Slide {
+export function makeSlide(layout: LayoutName, fill: Partial<Record<'title' | 'subtitle' | 'body', TPara[]>> = {}, extra: Partial<Slide> = {}, slots: Slot[] = layoutSlots(layout)): Slide {
   const used: Record<string, number> = {};
-  const objs = layoutSlots(layout).map((s) => {
+  const objs = slots.map((s) => {
     const n = (used[s.kind] = (used[s.kind] ?? 0) + 1);
     const paras = n === 1 ? fill[s.kind as 'title'] : undefined;
-    return { id: newId(), ...s, paras: paras ?? [] } as Obj;
+    return { id: newId(), ...s, ...(s.kind === 'ph' ? {} : { paras: paras ?? [] }) } as Obj;
   });
   return { id: newId('s'), layout, objs, notes: '', ...extra };
 }
 
 /** Move a slide to another layout: placeholders keep their text in order, loose objects stay put. */
-export function withLayout(slide: Slide, layout: LayoutName): Slide {
-  const slots = layoutSlots(layout);
-  const loose = slide.objs.filter((o) => !isPlaceholder(o));
-  const old = slide.objs.filter(isPlaceholder);
+export function withLayout(slide: Slide, layout: LayoutName, slots: Slot[] = layoutSlots(layout)): Slide {
+  // A picture, chart or table dropped into a placeholder still belongs to it.
+  const placed0 = (o: Obj) => isPlaceholder(o) || !!o.ph;
+  const loose = slide.objs.filter((o) => !placed0(o));
+  const old = slide.objs.filter(placed0);
   const taken = new Set<Obj>();
   const fresh = new Set<Obj>();
   const placed = slots.map((s) => {
-    const prev = old.find((o) => !taken.has(o) && o.kind === s.kind);
+    const prev = old.find((o) => !taken.has(o) && (s.kind === 'ph' ? o.ph === s.ph : o.kind === s.kind));
     if (prev) {
       taken.add(prev);
       return { ...prev, x: s.x, y: s.y, w: s.w, h: s.h };
     }
-    const o = { id: newId(), ...s, paras: [] } as Obj;
+    const o = { id: newId(), ...s, ...(s.kind === 'ph' ? {} : { paras: [] }) } as Obj;
     fresh.add(o);
     return o;
   });
   // Placeholders with text the new layout has no room for stay on the slide, like PowerPoint.
-  const orphans = old.filter((o) => !taken.has(o) && objText(o).trim());
+  const orphans = old.filter((o) => !taken.has(o) && (objText(o).trim() || !isPlaceholder(o)));
   // New empty placeholders go on top, so a click on "Click to add title" reaches them.
   const kept = placed.filter((o) => !fresh.has(o));
   return { ...slide, layout, objs: [...kept, ...orphans, ...loose, ...placed.filter((o) => fresh.has(o))] };
@@ -313,7 +436,7 @@ export function moveSlide(d: Deck, from: number, to: number): Deck {
 }
 
 export function cloneSlide(s: Slide): Slide {
-  return { ...s, id: newId('s'), objs: s.objs.map((o) => ({ ...o, id: newId() })) };
+  return { ...s, id: newId('s'), objs: s.objs.map((o) => ({ ...o, id: newId(), mid: o.mid ?? o.id })) };
 }
 
 /** Line the objects up (Arrange > Align): to each other when there are several, to the slide when there is one. */
@@ -410,6 +533,8 @@ export function accessibilityIssues(d: Deck): { kind: 'error' | 'warning'; text:
     s.objs.forEach((o) => {
       if ((o.kind === 'pic' || o.kind === 'icon') && !o.decorative && !o.alt?.trim())
         out.push({ kind: 'error', text: `Missing alternative text: ${o.kind === 'icon' ? 'Graphic' : 'Picture'} on Slide ${i + 1}`, slide: i, obj: o.id });
+      if ((o.kind === 'chart' || o.kind === 'video') && !o.decorative && !o.alt?.trim())
+        out.push({ kind: 'error', text: `Missing alternative text: ${o.kind === 'chart' ? 'Chart' : 'Video'} on Slide ${i + 1}`, slide: i, obj: o.id });
       if (o.kind === 'smart' && !o.alt?.trim() && !o.decorative) {
         /* SmartArt text is read out, so it needs no alt text. */
       }
@@ -452,6 +577,11 @@ export const ICONS: Record<string, { label: string; path: string }> = {
 export const iconSrc = (id: string) => svg('0 0 24 24', `<path d="${ICONS[id]?.path ?? ''}"/>`);
 
 export const STOCK: Record<string, { label: string; src: string }> = {
+  /** Offered in the desktop app only, for the Slide Master */
+  logo: {
+    label: 'Company logo',
+    src: svg('0 0 160 90', '<rect width="160" height="90" rx="10" fill="#1F4E79"/><circle cx="42" cy="45" r="22" fill="#ED7D31"/><path d="M42 27v36M24 45h36" stroke="#fff" stroke-width="5"/><text x="74" y="54" font-family="Arial" font-weight="700" font-size="22" fill="#fff">PLANT</text>'),
+  },
   factory: {
     label: 'Factory floor',
     src: svg(

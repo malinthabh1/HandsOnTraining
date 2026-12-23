@@ -50,6 +50,7 @@ export const PPT_MSGS: Record<string, string> = {
   'Add an icon for each highlight: Insert › Icons ({0} of 3).': 'සෑම highlight එකකටම icon එකක් එක් කරන්න: Insert › Icons (3 න් {0}).',
   'Recolour the icons with a theme colour: Graphics Format › Graphics Fill.': 'Icons වලට theme වර්ණයක් දෙන්න: Graphics Format › Graphics Fill.',
   'Line the icons up: select all three, then Arrange › Align › Align Left.': 'Icons පෙළට තබන්න: තුනම select කර, ඉන්පසු Arrange › Align › Align Left.',
+  'The icons cover each other. Drag each one beside its highlight.': 'Icons එකිනෙක වැසේ. සෑම එකක්ම එහි highlight එක අසලට drag කරන්න.',
   'A {0} on slide {1} has no alt text. Right-click it › View Alt Text.': 'Slide {1} හි {0} එකකට alt text නැත. එය right-click කරන්න › View Alt Text.',
   icon: 'icon',
   picture: 'picture',

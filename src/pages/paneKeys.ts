@@ -19,7 +19,7 @@ function cyclePanes(back: boolean) {
  * work after clicking a task instead of reloading or saving the web page.
  */
 export function paneKeys(e: KeyboardEvent, hasOwnBodyKeys: boolean) {
-  if (document.querySelector('.dlg-overlay, .pp-show, .pp-coach')) return;
+  if (document.querySelector('.dlg-overlay, .pp-show, .pp-coach, .pq-pv')) return;
   if (e.key === 'F6' && !e.ctrlKey && !e.altKey) {
     e.preventDefault();
     e.stopImmediatePropagation();

@@ -4,7 +4,7 @@
  * pane, Slide Sorter, Reading View, the Slide Show, a PowerPoint-style ribbon, panes and dialogs.
  * Text is edited in place (contentEditable) and read back into the deck after every change.
  */
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type React from 'react';
 import { createPortal } from 'react-dom';
 import { CommentRegular, EyeOffRegular } from '@fluentui/react-icons';
@@ -51,7 +51,12 @@ import {
 import { CoachReport, DesignerPane, PickDialog, PptBackstage, PptPrintDialog, SmartTextPane } from './PptDialogs';
 import PptRibbon, { type PState } from './PptRibbon';
 import SlideShow, { buildSteps } from './SlideShow';
-import SlideView, { objClass, objStyle, ObjBody, SlideBack, slideW, SLIDE_H, themeVars } from './SlideView';
+import { addSection, fillChart, intoMaster, keepNames, layoutUsed, MASTER, outOfMaster, resetSlide, secRows, settleSections, slotsOf, fileSize } from './plus';
+import { ChartView, MergeView } from './PlusBody';
+import { lookOf, paintAnim, plusRun, withLook, withMaster, type Look, type PptApi } from './plusRun';
+import { PLUS_PANES, PlusDialog, PlusPane, RecordView } from './PptPlus';
+import ShowPlus, { type ShowOpts } from './ShowPlus';
+import SlideView, { objClass, objStyle, ObjBody, shapeBack, SlideBack, slideW, SLIDE_H, themeVars } from './SlideView';
 import { parasFrom, parasHtml, selectedParas } from './text';
 import '../word/word.css';
 import './ppt.css';
@@ -72,18 +77,21 @@ type Dialog =
   | null
   | { k: 'file' | 'saveAs' | 'rename' | 'versions' | 'share' | 'print' }
   | { k: 'alt'; id: string }
-  | { k: 'pick'; kind: 'stock' | 'icon' }
+  | { k: 'pick'; kind: 'stock' | 'icon'; into?: string }
+  | { k: 'plus'; name: string; arg?: string }
   | { k: 'coach'; slides: number; secs: number };
-type Pane = null | 'comments' | 'access' | 'spelling' | 'designer' | 'smart';
-type View = 'normal' | 'sorter' | 'reading';
+type Pane = null | 'comments' | 'access' | 'spelling' | 'designer' | 'smart' | 'selection' | 'format' | 'anim' | 'reuse' | 'reading';
+type View = 'normal' | 'sorter' | 'reading' | 'master';
 type Handle = 'nw' | 'n' | 'ne' | 'e' | 'se' | 's' | 'sw' | 'w';
 interface Drag {
-  mode: 'move' | 'resize';
+  mode: 'move' | 'resize' | 'rotate';
   ids: string[];
   handle?: Handle;
   dx: number;
   dy: number;
   keep?: boolean;
+  /** Ctrl held: a copy is dropped */
+  copy?: boolean;
 }
 interface CellSel {
   id: string;
@@ -188,8 +196,17 @@ const inSel = (c: CellSel | null, id: string, r: number, k: number) =>
 
 /* -------------------------------------------------------------------- editor */
 
-export default function PptEditor({ deck, onChange, onEvent, onUndo, onRedo, canUndo, canRedo, ribbonHost, title }: Props) {
+export default function PptEditor({ deck: real, onChange, onEvent, onUndo, onRedo, canUndo, canRedo, ribbonHost, title }: Props) {
   const lang = useLang();
+  const [view, setView] = useState<View>('normal');
+  // In Slide Master view the master and its layouts take the place of the slides, so every tool works on them.
+  const master = view === 'master';
+  const deck = useMemo(() => (master ? intoMaster(real) : real), [master, real]);
+  const realRef = useRef(real);
+  realRef.current = real;
+  const masterRef = useRef(master);
+  masterRef.current = master;
+  const backTo = useRef('');
   const deckRef = useRef(deck);
   deckRef.current = deck;
   const lastPush = useRef(0);
@@ -206,7 +223,6 @@ export default function PptEditor({ deck, onChange, onEvent, onUndo, onRedo, can
   const editingRef = useRef(editing);
   editingRef.current = editing;
   const [tab, setTab] = useState('Home');
-  const [view, setView] = useState<View>('normal');
   const [notesOpen, setNotesOpen] = useState(false);
   const [pane, setPane] = useState<Pane>(null);
   const [dialog, setDialog] = useState<Dialog>(null);
@@ -223,6 +239,15 @@ export default function PptEditor({ deck, onChange, onEvent, onUndo, onRedo, can
   const [fit, setFit] = useState({ w: 800, h: 450 });
   const [txt, setTxt] = useState({ bold: false, italic: false, underline: false, font: '', size: 18, align: 'left' as TAlign });
   const [preview, setPreview] = useState(0);
+  /* desktop app */
+  const [point, setPoint] = useState<string | null>(null);
+  const [plusShow, setPlusShow] = useState<null | (ShowOpts & { id: number })>(null);
+  const [recFrom, setRecFrom] = useState<number | null>(null);
+  const [animPaint, setAnimPaint] = useState<null | { anim?: Anim }>(null);
+  const look = useRef<Look | null>(null);
+  /** Ctrl + D again repeats the distance to the last copy */
+  const lastDup = useRef<{ from: Obj[]; to: string[] } | null>(null);
+  const [guideDrag, setGuideDrag] = useState<null | { v: number[]; h: number[] }>(null);
 
   const curIdx = Math.max(0, deck.slides.findIndex((s) => s.id === curId));
   const cur: Slide | undefined = deck.slides[curIdx];
@@ -231,6 +256,10 @@ export default function PptEditor({ deck, onChange, onEvent, onUndo, onRedo, can
   useEffect(() => {
     if (!deck.slides.some((s) => s.id === curId) && deck.slides.length) setCurId(deck.slides[Math.min(curIdxRef.current, deck.slides.length - 1)].id);
   }, [deck.slides, curId]);
+  // Keep the current slide in view in the list, for example after a Summary Zoom is added above it.
+  useEffect(() => {
+    thumbsRef.current?.querySelector('.pp-thumb.on')?.scrollIntoView({ block: 'nearest' });
+  }, [curId, deck.slides.length]);
 
   const W = slideW(deck);
   const selObjs = useMemo(() => (cur ? cur.objs.filter((o) => sel.includes(o.id)) : []), [cur, sel]);
@@ -246,10 +275,11 @@ export default function PptEditor({ deck, onChange, onEvent, onUndo, onRedo, can
   /* ----------------------------------------------------------- model changes */
 
   const commit = useCallback(
-    (next: Deck, undoable = true) => {
+    (to: Deck, undoable = true) => {
+      const next = keepNames(deckRef.current, to);
       lastPush.current = Date.now();
       deckRef.current = next;
-      onChange(next, undoable);
+      onChange(masterRef.current ? outOfMaster(next, realRef.current) : next, undoable);
     },
     [onChange],
   );
@@ -259,7 +289,7 @@ export default function PptEditor({ deck, onChange, onEvent, onUndo, onRedo, can
     const undoable = now - lastPush.current > 1200;
     if (undoable) lastPush.current = now;
     deckRef.current = next;
-    onChange(next, undoable);
+    onChange(masterRef.current ? outOfMaster(next, realRef.current) : next, undoable);
   };
   const curSlide = () => deckRef.current.slides.find((s) => s.id === curId) ?? deckRef.current.slides[0];
   const editSlide = (fn: (s: Slide) => Slide, undoable = true) => {
@@ -273,6 +303,7 @@ export default function PptEditor({ deck, onChange, onEvent, onUndo, onRedo, can
     setSel([]);
     setEditing(null);
     setCellSel(null);
+    setPoint(null);
   };
 
   /* ------------------------------------------------------------ canvas size */
@@ -378,7 +409,14 @@ export default function PptEditor({ deck, onChange, onEvent, onUndo, onRedo, can
       const dy = ((ev.clientY - sy) / rect.height) * 100;
       if (!moved && Math.abs(ev.clientX - sx) + Math.abs(ev.clientY - sy) < 3) return;
       moved = true;
-      last = { mode, ids, handle, dx, dy, keep: ev.shiftKey };
+      last = { mode, ids, handle, dx, dy, keep: ev.shiftKey, copy: mode === 'move' && ev.ctrlKey && !!deckRef.current.desktop };
+      if (mode === 'rotate') {
+        const o = curSlide().objs.find((x) => x.id === ids[0])!;
+        const cx = rect.left + ((o.x + o.w / 2) / 100) * rect.width;
+        const cy = rect.top + ((o.y + o.h / 2) / 100) * rect.height;
+        const a = (Math.atan2(ev.clientX - cx, cy - ev.clientY) * 180) / Math.PI;
+        last.dx = ((Math.round(a / (ev.shiftKey ? 15 : 1)) * (ev.shiftKey ? 15 : 1)) % 360 + 360) % 360;
+      } else if (mode === 'move') snap(last);
       setDrag(last);
     };
     const up = () => {
@@ -387,17 +425,39 @@ export default function PptEditor({ deck, onChange, onEvent, onUndo, onRedo, can
       setDrag(null);
       if (!moved) return;
       const s = curSlide();
+      if (last.copy) {
+        const src = s.objs.filter((o) => ids.includes(o.id));
+        const copies = src.map((o) => ({ ...geom(o, last), id: newId(), mid: undefined, group: undefined }));
+        addObjs(copies, 'duplicate');
+        lastDup.current = { from: src, to: copies.map((o) => o.id) };
+        return;
+      }
       commit(updSlide(deckRef.current, s.id, (x) => ({ ...x, objs: x.objs.map((o) => (ids.includes(o.id) ? geom(o, last) : o)) })));
-      cmd(mode === 'move' ? 'move' : 'resize', ids.join(','));
+      cmd(mode, ids.join(','));
     };
     window.addEventListener('pointermove', move);
     window.addEventListener('pointerup', up);
   };
 
+  /** Drawing guides pull an object's edges and centre when they come close. */
+  function snap(d: Drag) {
+    const g = deckRef.current.guides;
+    if (!g?.on || d.ids.length !== 1) return;
+    const o = curSlide().objs.find((x) => x.id === d.ids[0]);
+    if (!o) return;
+    const near = (at: number[], lines: number[]) => {
+      for (const l of lines) for (const a of at) if (Math.abs(a - l) < 0.8) return l - a;
+      return 0;
+    };
+    d.dx += near([o.x + d.dx, o.x + o.w / 2 + d.dx, o.x + o.w + d.dx], g.v);
+    d.dy += near([o.y + d.dy, o.y + o.h / 2 + d.dy, o.y + o.h + d.dy], g.h);
+  }
+
   /** An object's place while it is being dragged or resized. */
   function geom(o: Obj, d: Drag | null): Obj {
     if (!d || !d.ids.includes(o.id)) return o;
     if (d.mode === 'move') return { ...o, x: o.x + d.dx, y: o.y + d.dy };
+    if (d.mode === 'rotate') return { ...o, rot: d.dx || undefined };
     const h = d.handle!;
     let { x, y, w, h: hh } = o;
     if (h.includes('e')) w = o.w + d.dx;
@@ -424,6 +484,15 @@ export default function PptEditor({ deck, onChange, onEvent, onUndo, onRedo, can
     if (e.button !== 0) return;
     e.stopPropagation();
     e.preventDefault();
+    if (animPaint) {
+      editObjs([o.id], (x) => paintAnim(animPaint.anim, x));
+      setAnimPaint(null);
+      setSel([o.id]);
+      setMsg(null);
+      cmd('animPainter', o.id);
+      return;
+    }
+    setPoint(null);
     if (painter?.runs && textual(o)) {
       editObjs([o.id], (x) => ({ ...x, paras: x.paras!.map((p) => ({ ...p, runs: p.runs.map((r) => cleanRun({ t: r.t, ...painter.runs })) })) }));
       setPainter(null);
@@ -583,6 +652,56 @@ export default function PptEditor({ deck, onChange, onEvent, onUndo, onRedo, can
     editObjs(ids, (o) => ({ ...o, paras: o.paras!.map((p) => fn(p, o)) }));
     return true;
   };
+  /** Desktop app: what the shared commands work on. */
+  const api: PptApi = {
+    deck: () => deckRef.current,
+    commit,
+    cmd,
+    say,
+    slide: () => curSlide(),
+    sel: () => sel.flatMap((id) => curSlide().objs.find((o) => o.id === id) ?? []),
+    select: (ids) => (setEditing(null), setPoint(null), setSel(ids)),
+    go: (id) => (view !== 'normal' && view !== 'master' && setView('normal'), goSlide(id)),
+    open: (name, arg) => setDialog({ k: 'plus', name, arg }),
+  };
+  const openPick = (kind: 'stock' | 'icon', into?: string) => setDialog({ k: 'pick', kind, into });
+  /** Click an empty picture, chart or table placeholder to fill it. */
+  const fillPh = (o: Obj) => {
+    if (o.ph === 'picture') return openPick('stock', o.id);
+    if (o.ph === 'chart') return api.open('chart', o.id);
+    editObjs([o.id], (x) => ({ ...x, kind: 'table', table: { rows: Array.from({ length: 4 }, () => Array.from({ length: 3 }, () => ({ t: '' }))), style: 'medium', header: true, banded: true } }));
+  };
+  const enterMaster = () => {
+    backTo.current = curSlide().id;
+    const next = withMaster(realRef.current);
+    if (next !== realRef.current) onChange(next, false);
+    realRef.current = next;
+    // Like PowerPoint, the layout of the slide you were on comes up first.
+    const l = next.master!.find((s) => s.layout === curSlide().layout) ?? next.master![0];
+    setView('master');
+    setPane(null);
+    setNotesOpen(false);
+    goSlide(l.id);
+    setTab('Slide Master');
+    cmd('slideMaster');
+  };
+  const leaveMaster = () => {
+    setView('normal');
+    goSlide(backTo.current || realRef.current.slides[0].id);
+    setTab('Home');
+    cmd('closeMaster');
+  };
+  const startPlus = (o: Omit<ShowOpts, 'start'> & { from: 'beginning' | 'current' }) => {
+    const s = deckRef.current.slides;
+    let start = o.from === 'beginning' ? 0 : curIdx;
+    if (o.from === 'beginning') while (start < s.length - 1 && s[start].hidden) start++;
+    const id = Date.now();
+    onEvent({ type: 'show', action: 'start', detail: o.custom ? `custom:${deckRef.current.shows?.find((x) => x.id === o.custom)?.name}` : o.rehearse ? 'rehearse' : o.from, show: id });
+    if (o.presenter) onEvent({ type: 'show', action: 'presenter', show: id });
+    setPlusShow({ start, presenter: o.presenter, custom: o.custom, rehearse: o.rehearse, id });
+    setMenu(null);
+    if (!o.presenter) document.documentElement.requestFullscreen?.().catch(() => undefined);
+  };
   const layoutOf = (o: Obj) => (curSlide()?.objs.includes(o) ? curSlide().layout : undefined);
 
   const inlineCss = (css: Record<string, string | null>, model: (r: Run, o: Obj, p: TPara) => Run) => {
@@ -636,6 +755,9 @@ export default function PptEditor({ deck, onChange, onEvent, onUndo, onRedo, can
   const sq = (w: number) => (w * W) / SLIDE_H;
 
   const startShow = (from: 'beginning' | 'current', coach = false) => {
+    if (masterRef.current) return say('Close Master View first.');
+    // With a projector chosen, PowerPoint opens Presenter View on the laptop.
+    if (!coach && deckRef.current.desktop) return startPlus({ from, presenter: !!deckRef.current.setup?.presenter && /projector/i.test(deckRef.current.setup.monitor) && !deckRef.current.setup.kiosk });
     const s = deckRef.current.slides;
     let start = from === 'beginning' ? 0 : curIdx;
     if (from === 'beginning') while (start < s.length - 1 && s[start].hidden) start++;
@@ -659,10 +781,11 @@ export default function PptEditor({ deck, onChange, onEvent, onUndo, onRedo, can
   };
 
   const newSlide = (layout?: LayoutName) => {
+    if (masterRef.current) return run('insertLayout');
     const c = curSlide();
     const l = layout ?? (!c || c.layout === 'Title Slide' ? 'Title and Content' : c.layout);
-    const s = makeSlide(l);
     const d = deckRef.current;
+    const s = d.desktop ? makeSlide(l, {}, { ...(d.footer ? { footer: d.footer } : {}), ...(c?.sec ? { sec: c.sec } : {}) }, slotsOf(d, l)) : makeSlide(l);
     const at = c ? d.slides.indexOf(c) + 1 : d.slides.length;
     commit({ ...d, slides: [...d.slides.slice(0, at), s, ...d.slides.slice(at)] });
     goSlide(s.id);
@@ -672,20 +795,25 @@ export default function PptEditor({ deck, onChange, onEvent, onUndo, onRedo, can
     const d = deckRef.current;
     if (d.slides.length <= 1) return say('A presentation needs at least one slide.');
     const s = d.slides[i];
-    commit({ ...d, slides: d.slides.filter((_, j) => j !== i), comments: d.comments.filter((c) => c.slide !== s.id) });
+    if (d.inMaster) {
+      if (s.layout === MASTER) return say('The master itself can’t be deleted here.');
+      if (layoutUsed(realRef.current, s.layout)) return say(`“${s.layout}” is used by a slide, so it can’t be deleted.`);
+    }
+    commit({ ...settleSections({ ...d, slides: d.slides.filter((_, j) => j !== i) }), comments: d.comments.filter((c) => c.slide !== s.id) });
     setCurId(d.slides[Math.min(i, d.slides.length - 2) + (i >= d.slides.length - 1 ? 0 : 1)]?.id ?? d.slides[0].id);
-    cmd('deleteSlide', String(i + 1));
+    cmd(d.inMaster ? 'deleteLayout' : 'deleteSlide', d.inMaster ? s.layout : String(i + 1));
   };
   const dupSlide = (i: number) => {
     const d = deckRef.current;
     const s = cloneSlide(d.slides[i]);
+    if (d.inMaster) s.layout = `1_${s.layout}`;
     commit({ ...d, slides: [...d.slides.slice(0, i + 1), s, ...d.slides.slice(i + 1)] });
     goSlide(s.id);
     cmd('duplicateSlide', String(i + 1));
   };
   const moveTo = (from: number, to: number) => {
     if (to === from || to === from + 1) return;
-    commit(moveSlide(deckRef.current, from, to > from ? to - 1 : to));
+    commit(settleSections(moveSlide(deckRef.current, from, to > from ? to - 1 : to)));
     cmd('moveSlide', `${from + 1}>${(to > from ? to - 1 : to) + 1}`);
   };
 
@@ -756,6 +884,7 @@ export default function PptEditor({ deck, onChange, onEvent, onUndo, onRedo, can
         cmd('coachStart');
         return startShow('current', true);
       case 'view':
+        if (masterRef.current) leaveMaster();
         setView(arg as View);
         setSel([]);
         setEditing(null);
@@ -766,12 +895,14 @@ export default function PptEditor({ deck, onChange, onEvent, onUndo, onRedo, can
       case 'newSlide':
         return newSlide(arg as LayoutName | undefined);
       case 'layout':
-        editSlide((x) => withLayout(x, arg as LayoutName));
+        if (d.inMaster) return say('Close Master View first.');
+        editSlide((x) => withLayout(x, arg as LayoutName, slotsOf(d, arg as LayoutName)));
         setSel([]);
         setEditing(null);
         return cmd('layout', arg);
       case 'resetSlide':
-        editSlide((x) => ({ ...withLayout(x, x.layout), design: undefined }));
+        if (d.inMaster) return say('Close Master View first.');
+        editSlide((x) => resetSlide(d, x));
         return cmd('resetSlide');
       case 'hide':
         editSlide((x) => ({ ...x, hidden: !x.hidden }));
@@ -869,9 +1000,9 @@ export default function PptEditor({ deck, onChange, onEvent, onUndo, onRedo, can
       case 'shape':
         return addObjs([{ id: newId(), kind: 'shape', shape: arg as ShapeKind, x: 40, y: 38, w: 20, h: arg === 'oval' || arg === 'rect' ? sq(20) / 1.6 : 18, paras: [] }], 'shape');
       case 'pictures':
-        return setDialog({ k: 'pick', kind: 'stock' });
+        return openPick('stock');
       case 'icons':
-        return setDialog({ k: 'pick', kind: 'icon' });
+        return openPick('icon');
       case 'table': {
         const [r, c] = (arg ?? '2x2').split('x').map(Number);
         const t: Obj = { id: newId(), kind: 'table', x: 6, y: 26, w: 88, h: Math.min(66, r * 9), table: { rows: Array.from({ length: r }, () => Array.from({ length: c }, () => ({ t: '' }))), style: 'medium', header: true, banded: true } };
@@ -939,11 +1070,15 @@ export default function PptEditor({ deck, onChange, onEvent, onUndo, onRedo, can
         return cmd('distribute', arg);
       }
       case 'fill':
+        if (selObjs.length === 1 && selObjs[0].chart) {
+          editObjs(sel, (o) => ({ ...o, chart: fillChart(o.chart!, arg || undefined, point ?? undefined) }));
+          return cmd('chartFill', `${point ?? 'all'}|${arg}`);
+        }
         if (!selObjs.length) return say('Select a shape or icon first.');
         editObjs(sel, (o) => (o.kind === 'shape' || o.kind === 'icon' ? { ...o, fill: arg || (o.kind === 'icon' ? '#000000' : undefined) } : o));
         return cmd('fill', arg);
       case 'alt': {
-        const o = selObjs.find((x) => x.kind === 'pic' || x.kind === 'icon' || x.kind === 'smart' || x.kind === 'shape');
+        const o = selObjs.find((x) => x.kind === 'pic' || x.kind === 'icon' || x.kind === 'smart' || x.kind === 'shape' || x.kind === 'chart' || x.kind === 'video' || x.kind === 'zoom' || x.kind === 'cameo');
         if (!o) return say('Select a picture, icon or shape first.');
         return setDialog({ k: 'alt', id: o.id });
       }
@@ -1018,15 +1153,37 @@ export default function PptEditor({ deck, onChange, onEvent, onUndo, onRedo, can
         setCellSel(null);
         return cmd(name, arg);
       }
+      /* desktop app */
+      case 'slideMaster':
+        return enterMaster();
+      case 'closeMaster':
+        return leaveMaster();
+      case 'deleteSheet':
+        return deleteSlide(curIdx);
+      case 'selectAll':
+        return setSel(s.objs.map((o) => o.id));
+      case 'rehearse':
+        return startPlus({ from: 'beginning', rehearse: true });
+      case 'presenter':
+        return startPlus({ from: 'current', presenter: true });
+      case 'record':
+        return setRecFrom(arg === 'current' ? curIdx : 0);
+      case 'animPainter': {
+        if (animPaint) return (setMsg(null), setAnimPaint(null));
+        const o = selObjs.find((x) => x.anim);
+        if (!o) return say('Select an object that has an animation first.');
+        setAnimPaint({ anim: o.anim });
+        return say('Animation Painter is on: click the object that should move the same way.');
+      }
       default:
-        return;
+        if (d.desktop) plusRun(name, arg, api);
     }
   };
 
   /* ----------------------------------------------------------- keyboard */
 
   const onKey = (e: React.KeyboardEvent) => {
-    if (show) return;
+    if (show || plusShow || recFrom !== null) return;
     const t = e.target as HTMLElement;
     const mod = e.ctrlKey || e.metaKey;
     const key = e.key.toLowerCase();
@@ -1034,7 +1191,13 @@ export default function PptEditor({ deck, onChange, onEvent, onUndo, onRedo, can
       e.preventDefault();
       e.stopPropagation();
     };
-    if (t.closest('.dlg, .wd-pane, .wd-backstage, .rb-body, .rb-top')) return;
+    if (t.closest('.dlg, .wd-backstage')) return;
+    if (t.closest('.wd-pane, .rb-body, .rb-top')) {
+      // F-keys work from everywhere. On a pane's buttons, so do Delete and the Ctrl shortcuts.
+      const typing = !!t.closest('input, select, textarea, [contenteditable=true]');
+      const list = deck.desktop && !typing && !!t.closest('.wd-pane') && (e.key === 'Delete' || mod);
+      if (!list && !/^F([57]|9|10)$/.test(e.key)) return;
+    }
     if (t.closest('.pp-notes')) {
       if (mod && key === 'm') {
         stop();
@@ -1046,8 +1209,27 @@ export default function PptEditor({ deck, onChange, onEvent, onUndo, onRedo, can
     if (mod && (key === 'y' || (key === 'z' && e.shiftKey))) return (stop(), onRedo());
     if (mod && e.altKey && key === 'm') return (stop(), comment());
     if (mod && key === 'm') return (stop(), newSlide());
+    if (e.key === 'F5' && e.altKey && deck.desktop) return (stop(), master ? say('Close Master View first.') : startPlus({ from: 'beginning', presenter: true }));
     if (e.key === 'F5') return (stop(), startShow(e.shiftKey ? 'current' : 'beginning'));
     if (e.key === 'F7') return (stop(), run('spelling'));
+    if (deck.desktop) {
+      if (e.altKey && e.key === 'F9') return (stop(), run('guides'));
+      if (e.altKey && e.key === 'F10') return (stop(), run('pane', 'selection'));
+      if (mod && key === 'k') return (stop(), run('dlg', 'link'));
+      if (mod && e.shiftKey && key === 'c') {
+        const o = api.sel()[0];
+        if (!o) return;
+        stop();
+        look.current = lookOf(o);
+        cmd('copyFmt', o.id);
+        return say('Formatting copied. Select another object and press Ctrl + Shift + V.');
+      }
+      if (mod && e.shiftKey && key === 'v' && look.current && sel.length && !hasRange(t)) {
+        stop();
+        editObjs(sel, (o) => withLook(o, look.current!));
+        return cmd('pasteFmt', sel.join(','));
+      }
+    }
 
     const textEl = t.closest<HTMLElement>('.pp-edit-txt');
     if (textEl) {
@@ -1155,7 +1337,13 @@ export default function PptEditor({ deck, onChange, onEvent, onUndo, onRedo, can
     }
     if (mod && key === 'd') {
       stop();
-      return addObjs(selObjs.map((o) => ({ ...o, id: newId(), x: o.x + 2, y: o.y + 2, group: undefined })), 'duplicate');
+      const last = lastDup.current;
+      const again = deck.desktop && last && last.to.length === sel.length && last.to.every((id) => sel.includes(id));
+      const step = again ? { x: selObjs[0].x - (last.from[0]?.x ?? 0), y: selObjs[0].y - (last.from[0]?.y ?? 0) } : { x: 2, y: 2 };
+      const copies = selObjs.map((o) => ({ ...o, id: newId(), x: o.x + step.x, y: o.y + step.y, group: undefined }));
+      addObjs(copies, 'duplicate');
+      lastDup.current = { from: selObjs, to: copies.map((o) => o.id) };
+      return;
     }
     if (mod && key === 'g') return (stop(), run(e.shiftKey ? 'ungroup' : 'group'));
     if (mod && (key === 'c' || key === 'x')) return (stop(), run(key === 'c' ? 'copy' : 'cut'));
@@ -1203,10 +1391,34 @@ export default function PptEditor({ deck, onChange, onEvent, onUndo, onRedo, can
     setMenu({ x: e.clientX, y: e.clientY, items });
   };
 
+  const secMenu = (e: React.MouseEvent, id: string) => {
+    e.preventDefault();
+    setMenu({
+      x: e.clientX,
+      y: e.clientY,
+      items: [
+        { label: 'Rename Section', run: () => run('dlg', `secName|${id}`) },
+        { label: 'Remove Section', run: () => run('secRemove', id) },
+        { label: 'Move Section Up', run: () => run('secUp', id) },
+        { label: 'Move Section Down', run: () => run('secDown', id) },
+        { label: 'Collapse All', run: () => run('secAll', 'close') },
+        { label: 'Expand All', run: () => run('secAll', 'open') },
+      ],
+    });
+  };
   const slideMenu = (e: React.MouseEvent, i: number) => {
     e.preventDefault();
     goSlide(deck.slides[i].id);
     const s = deck.slides[i];
+    if (deck.inMaster)
+      return setMenu({
+        x: e.clientX,
+        y: e.clientY,
+        items: [
+          { label: 'Insert Layout', run: () => run('insertLayout') },
+          ...(s.layout === MASTER ? [] : [{ label: 'Rename Layout', run: () => run('dlg', 'layoutName') }, { label: 'Duplicate Layout', run: () => dupSlide(i) }, { label: 'Delete Layout', run: () => deleteSlide(i) }]),
+        ],
+      });
     setMenu({
       x: e.clientX,
       y: e.clientY,
@@ -1221,6 +1433,19 @@ export default function PptEditor({ deck, onChange, onEvent, onUndo, onRedo, can
             cmd('hide', s.hidden ? 'off' : 'on');
           },
         },
+        ...(deck.desktop
+          ? [
+              {
+                label: 'Add Section',
+                run: () => {
+                  const r = addSection(deckRef.current, i);
+                  commit(r.deck);
+                  cmd('secAdd');
+                  api.open('secName', r.id);
+                },
+              },
+            ]
+          : []),
       ],
     });
   };
@@ -1289,6 +1514,9 @@ export default function PptEditor({ deck, onChange, onEvent, onUndo, onRedo, can
     pane,
     notes: notesOpen,
     view,
+    slide: cur?.id,
+    point,
+    animPainter: !!animPaint,
   };
   const ribbon = <PptRibbon s={state} run={run} title={title} tab={tab} setTab={setTab} />;
 
@@ -1316,10 +1544,11 @@ export default function PptEditor({ deck, onChange, onEvent, onUndo, onRedo, can
         className={`pp-base pp-edit ${preview ? `tr-${(cur.transition?.effect ?? 'none').toLowerCase()}` : ''} ${painter ? 'painting' : ''}`}
         data-design={cur.design}
         data-layout={cur.layout}
-        style={{ ...themeVars(deck), width: `${W}pt`, height: `${SLIDE_H}pt`, transform: `scale(${k})`, ['--k' as string]: k, animationDuration: `${cur.transition?.dur ?? 1}s` }}
+        style={{ ...themeVars(deck, cur), width: `${W}pt`, height: `${SLIDE_H}pt`, transform: `scale(${k})`, ['--k' as string]: k, animationDuration: `${cur.transition?.dur ?? 1}s` }}
       >
         <SlideBack deck={deck} slide={cur} />
         {cur.objs.map((o0) => {
+          if (o0.off) return null;
           const o = geom(o0, drag);
           const isSel = sel.includes(o.id);
           const isEdit = editing === o.id;
@@ -1329,12 +1558,13 @@ export default function PptEditor({ deck, onChange, onEvent, onUndo, onRedo, can
               key={o.id}
               data-obj={o.id}
               className={`${objClass(o)} pp-eo ${isSel ? 'sel' : ''} ${isEdit ? 'editing' : ''} ${empty ? 'ph-empty' : ''} ${o.group ? 'grouped' : ''}`}
-              style={{ ...objStyle(o), ...(o.kind === 'shape' ? { background: o.fill ?? 'var(--pp-accent)' } : null) }}
+              style={{ ...objStyle(o), ...shapeBack(o) }}
               onPointerDown={(e) => frameDown(e, o0)}
-              onDoubleClick={() => (o.kind === 'shape' ? editText(o.id) : o.kind === 'smart' ? setPane('smart') : undefined)}
+              onDoubleClick={() => (o.kind === 'shape' ? editText(o.id) : o.kind === 'smart' ? setPane('smart') : o.kind === 'ph' && !master ? fillPh(o0) : o.kind === 'chart' ? run('dlg', `chartData|${o.id}`) : undefined)}
               onContextMenu={(e) => objMenu(e, o0)}
             >
               <div className="pp-ring" aria-hidden />
+              {o.merge && <MergeView o={o} />}
               {textual(o) ? (
                 <TextBox o={o} layout={cur.layout} editable={o.kind !== 'shape' || isEdit} onParas={onParas} onDown={(e) => textDown(e, o0)} />
               ) : o.kind === 'table' ? (
@@ -1349,8 +1579,15 @@ export default function PptEditor({ deck, onChange, onEvent, onUndo, onRedo, can
                     ))}
                   </tbody>
                 </table>
+              ) : o.kind === 'chart' ? (
+                <ChartView o={o} deck={deck} pt={isSel ? point : null} onPick={isSel ? setPoint : undefined} />
               ) : (
-                <ObjBody o={o} slide={cur} />
+                <ObjBody o={o} slide={cur} deck={deck} />
+              )}
+              {o.kind === 'ph' && !master && (
+                <button type="button" className="pq-fillph" aria-label={`Insert ${o.ph}`} onPointerDown={(e) => e.stopPropagation()} onClick={() => fillPh(o0)}>
+                  Click to add {o.ph}
+                </button>
               )}
               {tags.get(o.id) && (
                 <span className="pp-anim-tags" aria-label={`Animation order ${tags.get(o.id)!.join(', ')}`}>
@@ -1372,12 +1609,58 @@ export default function PptEditor({ deck, onChange, onEvent, onUndo, onRedo, can
                       }}
                     />
                   ))}
+                  {deck.desktop && o.kind !== 'table' && (
+                    <span
+                      className="pp-h pq-rot"
+                      title="Rotate. Hold Shift for steps of 15°."
+                      onPointerDown={(e) => {
+                        e.stopPropagation();
+                        e.preventDefault();
+                        startDrag(e, 'rotate', [o.id]);
+                      }}
+                    />
+                  )}
                 </>
               )}
             </div>
           );
         })}
       </div>
+      {deck.guides?.on &&
+        (['v', 'h'] as const).flatMap((ax) =>
+          (guideDrag ?? deck.guides!)[ax].map((at, i) => (
+            <span
+              key={`${ax}${i}`}
+              className={`pq-guide ${ax}`}
+              style={ax === 'v' ? { left: `${at}%` } : { top: `${at}%` }}
+              title="Guide: drag to move, Ctrl + drag to add another"
+              onPointerDown={(e) => {
+                e.stopPropagation();
+                e.preventDefault();
+                const r = stageRef.current!.getBoundingClientRect();
+                const g = deckRef.current.guides!;
+                const extra = e.ctrlKey;
+                let now = { v: g.v, h: g.h };
+                const mv = (ev: PointerEvent) => {
+                  const p = Math.round((ax === 'v' ? (ev.clientX - r.left) / r.width : (ev.clientY - r.top) / r.height) * 1000) / 10;
+                  now = { v: g.v, h: g.h, [ax]: extra ? [...g[ax], p] : g[ax].map((x, j) => (j === i ? p : x)) };
+                  setGuideDrag(now);
+                };
+                const up = () => {
+                  window.removeEventListener('pointermove', mv);
+                  window.removeEventListener('pointerup', up);
+                  setGuideDrag(null);
+                  // Dragged off the slide: the guide is gone.
+                  const ok = (l: number[]) => l.filter((x) => x >= 0 && x <= 100);
+                  commit({ ...deckRef.current, guides: { on: true, v: ok(now.v), h: ok(now.h) } });
+                  cmd('guide', extra ? 'add' : 'move');
+                };
+                window.addEventListener('pointermove', mv);
+                window.addEventListener('pointerup', up);
+              }}
+            />
+          )),
+        )}
       {slideComments.map((c, i) => (
         <button
           key={c.id}
@@ -1397,25 +1680,41 @@ export default function PptEditor({ deck, onChange, onEvent, onUndo, onRedo, can
     </div>
   );
 
+  const rows = master ? [] : secRows(deck);
+  const shut = new Set(rows.filter((r) => r.closed).flatMap((r) => r.slides.map((s) => s.id)));
+  const secHead = (s: Slide) => {
+    const r = rows.find((x) => x.slides[0]?.id === s.id);
+    return (
+      r && (
+        <button type="button" className="pq-sec" aria-expanded={!r.closed} title="Right-click for section commands" onClick={() => r.id && run('secClose', r.id)} onContextMenu={(e) => r.id && secMenu(e, r.id)}>
+          <i aria-hidden>{r.closed ? '▸' : '▾'}</i> {r.name} <small>{r.closed ? r.slides.length : ''}</small>
+        </button>
+      )
+    );
+  };
   const thumbs = (
-    <div className="pp-thumbs" ref={thumbsRef} tabIndex={0} aria-label="Slides" role="listbox">
+    <div className={`pp-thumbs ${master ? 'pq-sheets' : ''}`} ref={thumbsRef} tabIndex={0} aria-label={master ? 'Slide Master and layouts' : 'Slides'} role="listbox">
       {deck.slides.map((s, i) => (
-        <div
-          key={s.id}
+        <Fragment key={s.id}>
+        {rows.length > 0 && secHead(s)}
+        {!shut.has(s.id) && <div
           role="option"
           aria-selected={s.id === cur?.id}
-          aria-label={`Slide ${i + 1}${s.hidden ? ', hidden' : ''}`}
-          className={`pp-thumb ${s.id === cur?.id ? 'on' : ''} ${s.hidden ? 'hidden' : ''} ${dropAt === i ? 'drop-before' : ''} ${dropAt === i + 1 && i === deck.slides.length - 1 ? 'drop-after' : ''}`}
+          aria-label={master ? (i ? `Layout: ${s.layout}` : 'Slide Master') : `Slide ${i + 1}${s.hidden ? ', hidden' : ''}`}
+          title={master ? (i ? `${s.layout} Layout${layoutUsed(real, s.layout) ? ', used by slides' : ', not used'}` : 'Slide Master: every layout follows it') : undefined}
+          className={`pp-thumb ${master && i ? 'pq-lay' : ''} ${s.id === cur?.id ? 'on' : ''} ${s.hidden ? 'hidden' : ''} ${dropAt === i ? 'drop-before' : ''} ${dropAt === i + 1 && i === deck.slides.length - 1 ? 'drop-after' : ''}`}
           onMouseDown={() => goSlide(s.id)}
           onContextMenu={(e) => slideMenu(e, i)}
           {...thumbDnD(i)}
         >
-          <span className="pp-thumb-n">{i + 1}</span>
-          <SlideView deck={deck} slide={s} width={150} />
+          <span className="pp-thumb-n">{master ? (i ? '' : 1) : i + 1}</span>
+          <SlideView deck={deck} slide={s} width={master && i ? 126 : 150} />
+          {master && i > 0 && <span className="pq-layn">{s.layout}</span>}
           {s.hidden && <EyeOffRegular className="pp-thumb-hid" aria-hidden />}
           {s.transition && <span className="pp-thumb-fx" title={`Transition: ${s.transition.effect}`} aria-hidden>★</span>}
           {deck.comments.some((c) => c.slide === s.id && c.text.trim() && !c.resolved) && <CommentRegular className="pp-thumb-cmt" aria-hidden />}
-        </div>
+        </div>}
+        </Fragment>
       ))}
     </div>
   );
@@ -1425,17 +1724,23 @@ export default function PptEditor({ deck, onChange, onEvent, onUndo, onRedo, can
     const close = () => setDialog(null);
     switch (dialog.k) {
       case 'file':
-        return <PptBackstage name={deck.name} cloud={deck.cloud} onClose={close} run={run} />;
+        return <PptBackstage name={deck.name} cloud={deck.cloud} mb={deck.desktop ? fileSize(real) : undefined} onClose={close} run={run} />;
       case 'saveAs':
         return (
           <SaveAsDialog
             name={deck.name}
             cloud={deck.cloud}
             ext=".pptx"
+            {...(deck.desktop ? { types: [['pptx', 'PowerPoint Presentation (*.pptx)'], ['potx', 'PowerPoint Template (*.potx)'], ['png', 'PNG Portable Network Graphics (*.png)']] as [string, string][], type: deck.type ?? 'pptx' } : {})}
             example="Line Performance – Nov 2026"
             onClose={close}
-            onSave={(name, where) => {
-              commit({ ...deckRef.current, name, cloud: where === 'onedrive', autosave: where === 'onedrive' }, false);
+            onSave={(name, where, type) => {
+              if (type === 'png') {
+                cmd('png', name);
+                return say('Practice only: PowerPoint asks “All Slides or Just This One?” and saves pictures.');
+              }
+              if (type) cmd('saveType', type);
+              commit({ ...deckRef.current, name, cloud: where === 'onedrive', autosave: where === 'onedrive', ...(type ? { type: type as Deck['type'] } : {}) }, false);
               cmd('saveAs', `${where}|${name}`);
               say(where === 'onedrive' ? `Saved to OneDrive as “${name}”. AutoSave is on.` : `Saved as “${name}” on this PC. AutoSave stays off.`);
             }}
@@ -1462,9 +1767,11 @@ export default function PptEditor({ deck, onChange, onEvent, onUndo, onRedo, can
         return (
           <PickDialog
             kind={dialog.kind}
+            logo={deck.desktop}
             onClose={close}
             onInsert={(ids) => {
-              if (dialog.kind === 'stock') {
+              if (dialog.into) editObjs([dialog.into], (o) => ({ ...o, kind: 'pic', pic: ids[0], alt: '' }));
+              else if (dialog.kind === 'stock') {
                 const w = 34;
                 const h = (((w / 100) * W * 180) / 320 / SLIDE_H) * 100;
                 addObjs([{ id: newId(), kind: 'pic', pic: ids[0], x: 50 - w / 2, y: 50 - h / 2, w, h, alt: '' }], 'picture');
@@ -1477,6 +1784,8 @@ export default function PptEditor({ deck, onChange, onEvent, onUndo, onRedo, can
         if (!o) return null;
         return <AltDialog o={o} onClose={close} onSave={(alt, decorative) => (editObjs([o.id], (x) => ({ ...x, alt, decorative: decorative || undefined })), cmd('alt', decorative ? 'decorative' : alt))} />;
       }
+      case 'plus':
+        return <PlusDialog key={`${dialog.name}${dialog.arg ?? ''}`} name={dialog.name} arg={dialog.arg} api={api} onClose={close} onShow={(id) => startPlus({ from: 'beginning', custom: id })} />;
       case 'coach':
         return <CoachReport slides={dialog.slides} secs={dialog.secs} onClose={close} />;
       default:
@@ -1631,6 +1940,7 @@ export default function PptEditor({ deck, onChange, onEvent, onUndo, onRedo, can
             onClose={() => setPane(null)}
           />
         )}
+        {pane && PLUS_PANES.includes(pane) && cur && <PlusPane name={pane} api={api} run={run} onClose={() => setPane(null)} />}
         {pane === 'smart' && smartObj && (
           <SmartTextPane
             items={smartObj.smart!.items}
@@ -1644,8 +1954,9 @@ export default function PptEditor({ deck, onChange, onEvent, onUndo, onRedo, can
       </div>
       <div className="wd-status pp-status" aria-live="polite">
         <span>
-          Slide {curIdx + 1} of {deck.slides.length}
+          {master ? (curIdx ? 'Layout' : 'Slide Master') : `Slide ${curIdx + 1} of ${deck.slides.length}`}
         </span>
+        {deck.label && <span>{deck.label}</span>}
         <span>English (United States)</span>
         <button type="button" className="wd-sb-btn" onClick={() => run('accessibility')} title="Check Accessibility">
           {errors.length ? 'Accessibility: Investigate' : 'Accessibility: Good to go'}
@@ -1679,6 +1990,32 @@ export default function PptEditor({ deck, onChange, onEvent, onUndo, onRedo, can
         </div>
       )}
       {dlg}
+      {plusShow && (
+        <ShowPlus
+          key={plusShow.id}
+          deck={deck}
+          opts={plusShow}
+          onAction={(action, detail) => onEvent({ type: 'show', action, detail, show: plusShow.id })}
+          onEnd={({ timings }) => {
+            const reh = plusShow.rehearse;
+            setPlusShow(null);
+            if (reh && Object.keys(timings).length) api.open('timings', JSON.stringify(timings));
+          }}
+        />
+      )}
+      {recFrom !== null && (
+        <RecordView
+          deck={deck}
+          start={recFrom}
+          onEnd={(recs) => {
+            setRecFrom(null);
+            const n = Object.keys(recs).length;
+            if (!n) return;
+            commit({ ...deckRef.current, slides: deckRef.current.slides.map((x) => (recs[x.id] ? { ...x, rec: { ...recs[x.id], at: Date.now() }, timing: recs[x.id].secs } : x)) });
+            cmd('record', String(n));
+          }}
+        />
+      )}
       {show && (
         <SlideShow
           key={show.id}
@@ -1712,7 +2049,7 @@ function AltDialog({ o, onClose, onSave }: { o: Obj; onClose: () => void; onSave
         onClose();
       }}
     >
-      <p className="dlg-text">How would you describe this {o.kind === 'icon' ? 'icon' : o.kind === 'pic' ? 'picture' : 'object'} to someone who can’t see it? One or two sentences.</p>
+      <p className="dlg-text">How would you describe this {o.kind === 'icon' ? 'icon' : o.kind === 'pic' ? 'picture' : o.kind === 'chart' ? 'chart' : 'object'} to someone who can’t see it? One or two sentences.</p>
       <textarea className="wd-alt" aria-label="Alt text" rows={3} value={alt} disabled={dec} onChange={(e) => setAlt(e.target.value)} placeholder={o.kind === 'pic' ? `e.g. ${STOCK[o.pic ?? '']?.label ?? 'A photo'}` : 'e.g. Trophy icon for the best line'} autoFocus />
       <label className="pp-check">
         <input type="checkbox" checked={dec} onChange={(e) => setDec(e.target.checked)} /> Mark as decorative <small>(adds nothing to the message: screen readers skip it)</small>

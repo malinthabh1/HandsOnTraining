@@ -83,7 +83,7 @@ interface ModuleBase<C> {
   /** Bump when the starting workbook or document changes, so saved copies of the old one are discarded. */
   version: number;
   /** Which course the module belongs to (Basics when left out). */
-  course?: 'advanced' | 'word' | 'wordi' | 'ppt' | 'pbi' | 'pa' | 'pc';
+  course?: 'advanced' | 'word' | 'wordi' | 'ppt' | 'ppti' | 'pbi' | 'pa' | 'pc';
   learn: LearnSection[];
   tasks: Task<C>[];
 }
@@ -104,7 +104,7 @@ export interface WordModule extends ModuleBase<WordCtx> {
 /** A PowerPoint module: practice in the slide editor. */
 export interface PptModule extends ModuleBase<PptCtx> {
   app: 'ppt';
-  course: 'ppt';
+  course: 'ppt' | 'ppti';
   build(): Deck;
 }
 

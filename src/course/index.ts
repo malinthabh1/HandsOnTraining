@@ -37,6 +37,12 @@ import ppt3 from './ppt3';
 import ppt4 from './ppt4';
 import ppt5 from './ppt5';
 import ppt6 from './ppt6';
+import pi1 from './pi1';
+import pi2 from './pi2';
+import pi3 from './pi3';
+import pi4 from './pi4';
+import pi5 from './pi5';
+import pi6 from './pi6';
 import type { AnyModule, CourseModule, PaModule, PbiModule, PcModule, PptModule, WordModule } from './types';
 import word1 from './word1';
 import word2 from './word2';
@@ -56,12 +62,13 @@ export const ADVANCED: CourseModule[] = [adv1, adv2, adv3, adv4, adv5, adv6];
 export const WORD: WordModule[] = [word1, word2, word3, word4, word5, word6];
 export const WORDI: WordModule[] = [wi1, wi2, wi3, wi4, wi5, wi6];
 export const PPT: PptModule[] = [ppt1, ppt2, ppt3, ppt4, ppt5, ppt6];
+export const PPTI: PptModule[] = [pi1, pi2, pi3, pi4, pi5, pi6];
 export const PBI: PbiModule[] = [pbi1, pbi2, pbi3, pbi4, pbi5, pbi6, pbi7];
 export const PA: PaModule[] = [pa1, pa2, pa3, pa4, pa5, pa6, pa7];
 export const PC: PcModule[] = [pc1, pc2, pc3, pc4, pc5, pc6];
-export const COURSE: AnyModule[] = [...PC, ...BASICS, ...ADVANCED, ...WORD, ...WORDI, ...PPT, ...PBI, ...PA];
+export const COURSE: AnyModule[] = [...PC, ...BASICS, ...ADVANCED, ...WORD, ...WORDI, ...PPT, ...PPTI, ...PBI, ...PA];
 
-export type CourseId = 'pc' | 'basics' | 'advanced' | 'word' | 'wordi' | 'ppt' | 'pbi' | 'pa';
+export type CourseId = 'pc' | 'basics' | 'advanced' | 'word' | 'wordi' | 'ppt' | 'ppti' | 'pbi' | 'pa';
 
 /** The courses, each with its own page (#/basics, #/advanced, #/word) under the common home page. */
 /** The Office app a course practises: sets its colour and icon. */
@@ -124,6 +131,15 @@ export const COURSES: { id: CourseId; app: AppId; level: 'Beginner' | 'Intermedi
     modules: PPT,
   },
   {
+    id: 'ppti',
+    app: 'ppt',
+    level: 'Intermediate',
+    title: 'PowerPoint Intermediate',
+    blurb: 'Five modules and a final project: Slide Master, clear charts, Morph and Zoom, Presenter View, recording and final checks.',
+    mark: '◆',
+    modules: PPTI,
+  },
+  {
     id: 'pbi',
     app: 'pbi',
     level: 'Beginner',
@@ -157,6 +173,7 @@ const NUM_LABEL: Record<CourseId, string> = {
   word: 'Word {n}',
   wordi: 'Word Intermediate {n}',
   ppt: 'PowerPoint {n}',
+  ppti: 'PowerPoint Intermediate {n}',
   pbi: 'Power BI {n}',
   pa: 'Power Apps {n}',
   pc: 'Computer {n}',

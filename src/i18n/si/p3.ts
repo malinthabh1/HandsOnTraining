@@ -61,9 +61,9 @@ const p3: ModuleSi = {
       title: 'සංඛ්‍යා table එකකට දමන්න',
       steps: [
         '**Output by line** වෙත යන්න. Figures text box එකේ පේළි copy කරන්න: එහි click කර, [[Ctrl + A]], [[Ctrl + C]].',
+        'Text box එකේ දාරය click කර [[Delete]] ඔබන්න.',
         '**Insert › Table** click කර **4 × 6** තෝරන්න.',
         'පළමු cell එක click කර paste කරන්න ([[Ctrl + V]]): සංඛ්‍යා table එක පුරවයි.',
-        'පැරණි text box එකේ දාරය select කර [[Delete]] ඔබන්න.',
       ],
       hints: ['පේළි tabs මගින් වෙන් කර ඇති නිසා සෑම අගයක්ම තමන්ගේම cell එකට වැටේ.', 'අගයන් type කිරීමටද පුළුවන්; Tab ඊළඟ cell එකට ගෙන යයි.'],
       success: 'Table එකක් නිශ්චිත සංඛ්‍යා කියවීමට සහ සංසන්දනය කිරීමට පහසු කරයි.',
@@ -79,10 +79,11 @@ const p3: ModuleSi = {
       steps: [
         '**Highlights** හි, bullets box එක select කර ඉඩ සෑදීමට එහි වම් දාරය දකුණට drag කරන්න.',
         '**Insert › Icons** click කර icons තුනක් එක් කරන්න: එක් highlight එකකට එකක්.',
+        'සෑම icon එකක්ම එහි highlight එක අසලට, එකක් යට එකක් වන සේ drag කරන්න.',
         'ඒවාට theme වර්ණයක් දෙන්න: **Graphics Format › Graphics Fill**.',
         'තුනම select කර (Shift + click) **Arrange › Align › Align Left** click කරන්න.',
       ],
-      hints: ['මුලින්ම සෑම icon එකක්ම එහි bullet එක අසලට drag කර, ඉන්පසු align කරන්න.', 'Ctrl + D select කළ icon එකක් duplicate කරයි.'],
+      hints: ['අලුත් icons slide එකේ මැද එකක් අසල එකක් ලෙස දිස්වේ.', 'Ctrl + D select කළ icon එකක් duplicate කරයි.'],
       success: 'Icons පෙළට සිටින අතර theme එකට ගැළපේ.',
     },
     alt: {

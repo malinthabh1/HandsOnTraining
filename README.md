@@ -1,7 +1,7 @@
 # Knowvia (Excel Practice Lab)
 
 Hands-on practice for the **Computer Basics**, **Excel Basics**, **Excel Advanced**, **Word Basics**, **Word Intermediate**, **PowerPoint Basics**,
-**Power BI Basics** and **Power Apps Basics** digital trainings. Learners work on a Windows 11-style desktop, in a spreadsheet grid, a
+**PowerPoint Intermediate**, **Power BI Basics** and **Power Apps Basics** digital trainings. Learners work on a Windows 11-style desktop, in a spreadsheet grid, a
 Word-style document, a slide deck, a Power BI Desktop-style report or a Power Apps Studio-style app in the
 browser; every task checks itself
 and explains what went wrong. English and Sinhala.
@@ -12,10 +12,11 @@ and explains what went wrong. English and Sinhala.
 - **Word Basics** (5 modules and a final project): typing, styles, tables and pictures, review and sharing
 - **Word Intermediate** (5 modules and a final project): custom styles, long documents, fields and forms, mail merge, review and macros
 - **PowerPoint Basics** (6 modules): slides, layouts, design, animation, presenting and sharing
+- **PowerPoint Intermediate** (5 modules and a final project): Slide Master, clear charts, Morph and Zoom, Presenter View, recording and final checks
 - **Power BI Basics** (6 modules and a final project): Power Query, the data model, DAX measures, visuals, publishing and sharing
 - **Power Apps Basics** (6 modules and a final project): a SharePoint list, screens and controls, Power Fx, testing, publishing and sharing
 
-The home page (`#/`) lists the courses; each course has its own page (`#/pc`, `#/basics`, `#/advanced`, `#/word`, `#/wordi`, `#/ppt`, `#/pbi`, `#/pa`).
+The home page (`#/`) lists the courses; each course has its own page (`#/pc`, `#/basics`, `#/advanced`, `#/word`, `#/wordi`, `#/ppt`, `#/ppti`, `#/pbi`, `#/pa`).
 
 No backend: progress and practice sheets are saved in the browser (localStorage). Learners can
 export/import a progress file from the home page to move devices or send it to a trainer.

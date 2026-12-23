@@ -4,7 +4,29 @@
  */
 import type { Deck } from './model';
 
-export type ShowAction = 'start' | 'next' | 'prev' | 'jump' | 'black' | 'white' | 'end';
+export type ShowAction =
+  | 'start'
+  | 'next'
+  | 'prev'
+  | 'jump'
+  | 'black'
+  | 'white'
+  | 'end'
+  /* Desktop app: Presenter View and interactive shows */
+  | 'presenter'
+  | 'swap'
+  | 'all'
+  | 'pen'
+  | 'laser'
+  | 'erase'
+  | 'magnify'
+  | 'subtitles'
+  | 'trigger'
+  | 'zoom'
+  | 'return'
+  | 'link'
+  /** The last slide was shown, and the show came to its end (detail: how many slides were seen) */
+  | 'finished';
 
 export type PptEvent =
   /** A ribbon, dialog or pane command (see PptEditor's cmd calls) */

@@ -7,6 +7,7 @@
   overflow: hidden;
   flex: none;
   background: #fff;
+  text-align: left;
 }
 .pp-base {
   position: absolute;
@@ -1089,4 +1090,631 @@
   background: #f4f4f4;
   padding: 8px;
   box-sizing: border-box;
+}
+
+/* ------------------------------------- desktop app (intermediate course) */
+
+.pq-merge,
+.pq-chart {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.pq-chart text {
+  font-family: var(--pp-font);
+  font-size: 14px;
+  fill: var(--pp-text);
+}
+.pq-chart text.v {
+  font-weight: 600;
+}
+.pq-chart .g {
+  stroke: #d9d9d9;
+}
+.pq-chart .ax {
+  stroke: #8c8c8c;
+}
+.pq-chart .pt {
+  stroke: #000;
+  stroke-width: 2;
+  stroke-dasharray: 5 3;
+}
+/* Text above the merged shape's drawing, and only there */
+.sh-merge {
+  isolation: isolate;
+}
+.sh-merge .pp-txt {
+  z-index: 1;
+}
+.cr-oval {
+  border-radius: 50%;
+}
+.cr-round {
+  border-radius: 14pt;
+}
+.linked .pp-txt > p {
+  text-decoration: underline;
+}
+.k-shape.linked .pp-txt > p {
+  text-decoration: none;
+}
+.pp-base[style*='--pp-mt']:not([data-layout='Title Slide']):not([data-layout='Section Header']) .k-title .pp-txt > p {
+  font-size: var(--pp-mt) !important;
+}
+.pq-video {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  background: #000;
+}
+.pq-video img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.pq-video.on img {
+  animation: pq-pan 3s ease-in-out infinite alternate;
+}
+@keyframes pq-pan {
+  to {
+    transform: scale(1.12) translateX(-3%);
+  }
+}
+.pq-video .play {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 44pt;
+  height: 44pt;
+  margin: -22pt 0 0 -22pt;
+  border-radius: 50%;
+  background: rgba(0, 0, 0, 0.6);
+}
+.pq-video .play::after {
+  content: '';
+  position: absolute;
+  left: 17pt;
+  top: 12pt;
+  border-left: 16pt solid #fff;
+  border-top: 10pt solid transparent;
+  border-bottom: 10pt solid transparent;
+}
+.pq-video > i {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 4pt;
+  background: rgba(255, 255, 255, 0.4);
+}
+.pq-video > i b {
+  display: block;
+  height: 100%;
+  background: #fff;
+}
+.pq-video small {
+  position: absolute;
+  right: 6pt;
+  bottom: 8pt;
+  color: #fff;
+  background: rgba(0, 0, 0, 0.55);
+  padding: 1pt 5pt;
+  font-size: 10pt;
+}
+.pq-video em {
+  position: absolute;
+  left: 10%;
+  right: 10%;
+  bottom: 18pt;
+  text-align: center;
+  font-style: normal;
+  font-size: 14pt;
+  color: #fff;
+  background: rgba(0, 0, 0, 0.7);
+}
+.pq-zoom,
+.pq-fill {
+  position: absolute;
+  inset: 0;
+}
+.pq-zoom {
+  border: 1pt solid #9a9a9a;
+  background: #fff;
+  overflow: hidden;
+}
+.pq-zoom.bad {
+  display: grid;
+  place-items: center;
+  color: #b3261e;
+  font-size: 12pt;
+}
+.pq-zoom > span {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  padding: 3pt 6pt;
+  font-size: 12pt;
+  color: #fff;
+  background: rgba(0, 0, 0, 0.65);
+}
+.pq-cameo {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: radial-gradient(circle at 50% 38%, #f0c9a4 0 18%, transparent 19%), radial-gradient(circle at 50% 100%, #2e5d8a 0 42%, transparent 43%), #dbe6f0;
+  border: 2pt solid var(--pp-accent);
+  overflow: hidden;
+  color: #1f1f1f;
+}
+.pq-cameo svg {
+  position: absolute;
+  left: 42%;
+  top: 4%;
+  width: 16%;
+  height: 16%;
+}
+.pq-cameo span {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 8%;
+  text-align: center;
+  color: #fff;
+  font-size: 11pt;
+}
+.pq-ph {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4pt;
+  color: #7a7a7a;
+  background: color-mix(in srgb, var(--pp-text) 4%, transparent);
+  font-size: 14pt;
+}
+.pq-ph svg {
+  width: 32pt;
+  height: 32pt;
+}
+.pq-fillph {
+  position: absolute;
+  left: 50%;
+  bottom: 12%;
+  transform: translateX(-50%);
+  z-index: 2;
+  font: 13pt var(--pp-font);
+  border: 1pt solid #9a9a9a;
+  border-radius: 4pt;
+  background: #fff;
+  color: #333;
+  padding: 3pt 10pt;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.pq-foot {
+  position: absolute;
+  left: 6%;
+  right: 6%;
+  bottom: 2.6%;
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr;
+  font-size: 11pt;
+  color: color-mix(in srgb, var(--pp-text) 75%, transparent);
+}
+.pq-foot span:nth-child(2) {
+  text-align: center;
+}
+.pq-foot span:nth-child(3) {
+  text-align: right;
+}
+
+/* Morph, emphasis, exit and a motion path */
+.pq-morph {
+  animation: pq-morph 1s ease-in-out both;
+}
+@keyframes pq-morph {
+  from {
+    left: var(--fx);
+    top: var(--fy);
+    width: var(--fw);
+    height: var(--fh);
+    rotate: var(--fr);
+  }
+}
+.k-shape.pq-morph:not(.sh-merge) {
+  animation-name: pq-morph, pq-morph-fill;
+}
+@keyframes pq-morph-fill {
+  from {
+    background: var(--fc);
+  }
+}
+.pq-morph-in {
+  animation: pp-fade 0.8s ease both;
+}
+.pq-fx-pulse {
+  animation: pq-pulse 0.5s ease 2;
+}
+@keyframes pq-pulse {
+  50% {
+    scale: 1.08;
+  }
+}
+.pq-fx-lines {
+  animation: pq-lines 0.5s ease-in-out both;
+}
+@keyframes pq-lines {
+  to {
+    translate: 0 25%;
+  }
+}
+.pq-click {
+  cursor: pointer;
+}
+
+/* The editor: sections, layouts, guides, rotation */
+.pq-sec {
+  display: block;
+  width: 100%;
+  text-align: left;
+  border: 0;
+  background: none;
+  padding: 6px 4px 4px;
+  font: 600 12px 'Segoe UI', sans-serif;
+  color: #333;
+  cursor: pointer;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.pq-sec:hover {
+  color: var(--brand, #c43e1c);
+}
+.pq-sec i {
+  font-style: normal;
+}
+.pp-thumb.pq-lay {
+  flex-wrap: wrap;
+  margin-left: 20px;
+}
+.pp-thumb.pq-lay .pp-thumb-n {
+  width: 2px;
+}
+.pq-layn {
+  flex-basis: 100%;
+  font-size: 11px;
+  color: #555;
+  padding-left: 8px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.pq-guide {
+  position: absolute;
+  z-index: 4;
+}
+.pq-guide.v {
+  top: 0;
+  bottom: 0;
+  width: 7px;
+  margin-left: -3px;
+  cursor: ew-resize;
+  background: linear-gradient(#c43e1c, #c43e1c) center / 1px 100% no-repeat;
+}
+.pq-guide.h {
+  left: 0;
+  right: 0;
+  height: 7px;
+  margin-top: -3px;
+  cursor: ns-resize;
+  background: linear-gradient(#c43e1c, #c43e1c) center / 100% 1px no-repeat;
+}
+.pq-rot {
+  left: 50%;
+  top: calc(-22px / var(--k));
+  cursor: grab;
+  background: #cfe0f7;
+}
+.pq-rbck {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.pq-gap {
+  margin-top: 10px;
+}
+
+/* Dialogs */
+.pq-colors {
+  display: grid;
+  gap: 4px;
+  margin-bottom: 10px;
+}
+.pq-colors label {
+  display: grid;
+  grid-template-columns: 1fr 44px 100px;
+  align-items: center;
+  gap: 8px;
+}
+.pq-colors input[type='color'] {
+  width: 44px;
+  height: 26px;
+  padding: 1px;
+}
+.pq-sheet {
+  border-collapse: collapse;
+  width: 100%;
+  margin: 8px 0;
+}
+.pq-sheet th {
+  background: #eee;
+  color: #333;
+  font-weight: 400;
+  font-size: 12px;
+  border: 1px solid #ccc;
+  min-width: 26px;
+}
+.pq-sheet td {
+  border: 1px solid #ccc;
+  padding: 0;
+}
+.pq-sheet input {
+  width: 100%;
+  box-sizing: border-box;
+  border: 0;
+  border-radius: 0;
+  padding: 4px 6px;
+}
+.pq-link {
+  display: grid;
+  grid-template-columns: 190px 1fr;
+  gap: 12px;
+  margin-top: 10px;
+}
+.pq-pick {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  max-height: 46vh;
+  overflow: auto;
+}
+.pq-pick label {
+  width: 158px;
+  padding: 4px;
+  border: 1px solid #ddd;
+  border-radius: 4px;
+  font-size: 12px;
+  cursor: pointer;
+}
+.pq-pick label.on {
+  border-color: var(--brand, #c43e1c);
+}
+.pq-two {
+  display: flex;
+  gap: 14px;
+  align-items: center;
+  margin-top: 10px;
+}
+.pq-two > div {
+  flex: 1;
+  min-width: 0;
+}
+.pq-two .wx-check {
+  padding: 3px 6px;
+}
+.pq-setup {
+  flex-wrap: wrap;
+  align-items: stretch;
+}
+.pq-setup fieldset {
+  border: 1px solid #ccc;
+  border-radius: 4px;
+}
+.pq-cm input {
+  width: 70px;
+}
+
+/* The show, Presenter View and Record */
+.pq-stage {
+  position: relative;
+  overflow: hidden;
+  background: #000;
+}
+.pq-stage.t-pen {
+  cursor: crosshair;
+}
+.pq-stage.t-laser {
+  cursor: none;
+}
+.pq-stage.t-aim {
+  cursor: zoom-in;
+}
+.pq-mag {
+  position: relative;
+  transition: transform 0.3s;
+}
+.pq-ink {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.pq-ink polyline {
+  fill: none;
+  stroke: #e00000;
+  stroke-width: 3;
+}
+.pq-laser {
+  position: absolute;
+  width: 14px;
+  height: 14px;
+  margin: -7px;
+  border-radius: 50%;
+  background: #ff2020;
+  box-shadow: 0 0 10px 4px rgba(255, 0, 0, 0.6);
+  pointer-events: none;
+}
+.pq-subs {
+  position: absolute;
+  left: 8%;
+  right: 8%;
+  bottom: 3%;
+  text-align: center;
+  color: #fff;
+  background: rgba(0, 0, 0, 0.78);
+  padding: 5px 12px;
+  font: 18px 'Segoe UI', sans-serif;
+}
+.pq-kiosk,
+.pq-rehearse {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  background: rgba(30, 30, 30, 0.85);
+  color: #fff;
+  border-radius: 6px;
+  padding: 6px 12px;
+  font: 13px 'Segoe UI', sans-serif;
+}
+.pq-tools,
+.pq-nav {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  justify-content: center;
+}
+.pp-show .pq-bar {
+  flex-wrap: wrap;
+}
+.pq-tools button,
+.pq-nav button,
+.pq-rehearse button,
+.pq-pv-top button,
+.pq-pv aside h4 button {
+  background: #333;
+  color: #fff;
+  border: 1px solid #666;
+  border-radius: 4px;
+  min-width: 32px;
+  height: 30px;
+  padding: 0 8px;
+  font-size: 16px;
+  cursor: pointer;
+}
+.pq-tools button.on {
+  background: #c43e1c;
+}
+.pq-pv-top button {
+  font-size: 13px;
+}
+.wx-list[aria-label='Slides in custom show'] {
+  min-height: 120px;
+}
+.pq-pv {
+  user-select: none;
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  background: #1c1c1c;
+  color: #eee;
+  font: 14px 'Segoe UI', sans-serif;
+  display: flex;
+  flex-direction: column;
+  overflow: auto;
+}
+.pq-pv-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 8px 16px;
+  color: #bbb;
+}
+.pq-pv-main {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 24px;
+  padding: 0 16px 16px;
+}
+.pq-pv-main > div {
+  display: grid;
+  gap: 10px;
+}
+.pq-pv aside {
+  flex: 1;
+  min-width: 220px;
+}
+.pq-pv aside h4 {
+  display: flex;
+  justify-content: space-between;
+  margin: 8px 0;
+  color: #bbb;
+}
+.pq-pv aside p {
+  line-height: 1.5;
+}
+.pq-last {
+  color: #999;
+}
+.pq-clock {
+  display: flex;
+  justify-content: space-between;
+  font-size: 18px;
+}
+.pq-grid {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  background: #1c1c1c;
+  display: flex;
+  flex-wrap: wrap;
+  align-content: flex-start;
+  gap: 16px;
+  padding: 24px;
+  overflow: auto;
+  cursor: default;
+}
+.pq-grid button {
+  background: none;
+  border: 2px solid transparent;
+  color: #ddd;
+  padding: 3px;
+  cursor: pointer;
+}
+.pq-grid button.on,
+.pq-grid button:hover {
+  border-color: #e8734f;
+}
+.pq-recbtns {
+  display: flex;
+  gap: 16px;
+  align-items: center;
+}
+.pq-red {
+  width: 46px;
+  height: 46px;
+  border-radius: 50%;
+  border: 3px solid #fff;
+  background: #d13438;
+  color: #fff;
+  font-size: 18px;
+  cursor: pointer;
+}
+@media (prefers-reduced-motion: reduce) {
+  .pq-morph,
+  .pq-morph-in,
+  .pq-fx-pulse {
+    animation-duration: 0.01s !important;
+  }
 }
