@@ -82,6 +82,43 @@ function pointAt(root: HTMLElement, k: number): [Node, number] {
   return last;
 }
 
+/** A range between two text offsets of the page (the reverse of caretOffsets). */
+export function rangeAt(root: HTMLElement, start: number, end = start): Range | null {
+  const r = document.createRange();
+  try {
+    r.setStart(...pointAt(root, start));
+    r.setEnd(...pointAt(root, end));
+    return r;
+  } catch {
+    return null;
+  }
+}
+
+/** Offsets of a kept range, and the text before and after it. */
+export function keptPlace(root: HTMLElement, r: Range) {
+  const part = (a: Node, ao: number, b: Node, bo: number) => {
+    const x = document.createRange();
+    x.setStart(a, ao);
+    x.setEnd(b, bo);
+    return x.toString();
+  };
+  const end = root.childNodes.length;
+  return {
+    start: offsetOf(root, r.startContainer, r.startOffset),
+    end: offsetOf(root, r.endContainer, r.endOffset),
+    total: offsetOf(root, root, end),
+    head: part(root, 0, r.startContainer, r.startOffset),
+    tail: part(r.endContainer, r.endOffset, root, end),
+  };
+}
+
+/** The same place in a page that was drawn again, also when text was added or removed before it. */
+export function placeAgain(root: HTMLElement, p: ReturnType<typeof keptPlace>): Range | null {
+  const text = root.textContent ?? '';
+  const shift = !text.startsWith(p.head) && text.endsWith(p.tail) ? offsetOf(root, root, root.childNodes.length) - p.total : 0;
+  return rangeAt(root, p.start + shift, p.end + shift);
+}
+
 export function setCaret(root: HTMLElement, start: number, end = start) {
   const sel = window.getSelection();
   if (!sel) return;

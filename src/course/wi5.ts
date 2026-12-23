@@ -45,7 +45,7 @@ const wi5: WordModule = {
     {
       title: 'Review with more control',
       body: [
-        '**Show Markup › Specific People** shows one reviewer’s changes. **Accept** has an “all changes by” choice for each person.',
+        '**Show Markup › Specific People** shows one reviewer’s changes. **Accept All Changes Shown** then accepts only those.',
         '**Simple Markup**, **All Markup** and **No Markup** change only the view. The changes are still in the file.',
         '**Review › Compare** marks every difference between two versions, even when someone edited without tracking. **Combine** joins the copies of several reviewers.',
       ],
@@ -69,7 +69,7 @@ const wi5: WordModule = {
       body: [
         '**View › Macros › Record Macro**: give it a name and a key, do the steps once, then **Stop Recording**. Your key replays them.',
         'Use the **keyboard** to select while recording, such as [[Ctrl + A]].',
-        'A file that holds macros must be saved as **.docm**.',
+        'Word keeps a new macro in your own Normal template, so it works in all your documents. Under **Store macro in**, choose the document to send the macro with it. That file must be saved as **.docm**.',
       ],
       tip: 'Macros run code. Enable them only in files you trust. Your company may block them.',
     },
@@ -94,10 +94,10 @@ const wi5: WordModule = {
       title: 'Handle one reviewer at a time',
       steps: [
         '**Review › Show Markup**: untick **Kasun Perera**, so you see only Rania’s changes.',
-        '**Accept › Accept All Changes by Rania Haddad**.',
-        'Show all reviewers again. Kasun changed the target to 59,000, which is wrong: **Reject** his change.',
+        '**Accept › Accept All Changes Shown**.',
+        'Show all reviewers again. Kasun changed the target to 59,000, which is wrong: click in it and **Reject**. A replacement is two changes, the old text and the new, so reject both.',
       ],
-      hints: ['Accept All Changes by … is in the Accept menu.', 'The right target is 58,000.'],
+      hints: ['Accept All Changes Shown leaves the reviewers you unticked alone.', 'The right target is 58,000.'],
       success: 'Trusted edits accepted in one step, the wrong one rejected.',
       check: (ctx) => {
         const { doc } = ctx;
@@ -194,7 +194,7 @@ const wi5: WordModule = {
     {
       id: 'finish',
       title: 'Allow comments only, and make the PDF',
-      steps: ['Do this last. **Review › Restrict Editing**: **Comments**, then **Yes, Start Enforcing Protection**.', '**File › Download as PDF** and tick **Create bookmarks using: Headings**.'],
+      steps: ['Do this last. **Review › Restrict Editing**: **Comments**, then **Yes, Start Enforcing Protection**.', '**File › Export** (Create PDF/XPS) and tick **Create bookmarks using: Headings**.'],
       hints: ['Stop Protection in the same pane lets you edit again.'],
       success: 'Reviewers can comment but not change, and the PDF has a clickable outline.',
       check: (ctx) => {

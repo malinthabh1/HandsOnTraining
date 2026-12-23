@@ -79,6 +79,7 @@ const wi4: WordModule = {
         'Emails need an **Email** column and Outlook. Labels: design the first one, then **Update Labels**.',
         'Save the merged letters under a new name. The main document keeps the fields for next month.',
       ],
+      tip: 'Real Word treats Compare to as plain text. To compare with another field, type 0 there, press Alt + F9, select the 0 and insert the merge field in its place.',
     },
   ],
   tasks: [
@@ -157,7 +158,7 @@ const wi4: WordModule = {
         'Field **Output**, **Greater than or equal**, compare to `Target`.',
         'Insert this text: `Well done, target met.` Otherwise: `Let us review the plan together.`',
       ],
-      hints: ['Type Target in Compare to, so each person is compared with their own target.', 'Choose “Greater than or equal”, not “Greater than”.'],
+      hints: ['Type Target in Compare to, so each person is compared with their own target. In real Word this box takes plain text only: see the tip in the lesson.', 'Choose “Greater than or equal”, not “Greater than”.'],
       success: 'Kasun and Nimal get thanks; Rania and Ayesha get an offer to review.',
       check: ({ doc }) => {
         const r = fieldsOf(doc, 'if')[0];

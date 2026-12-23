@@ -43,7 +43,7 @@ const wi1: ModuleSi = {
   tasks: {
     modify: {
       title: 'Heading 1 වෙනස් කරන්න',
-      steps: ['**Home** හි Styles gallery එකේ **Heading 1** right-click කරන්න › **Modify…**', 'Size එක `18` ලෙස සකසා, **Bold** on කර, **Keep with next** tick කරන්න. **OK** click කරන්න.'],
+      steps: ['**Home** හි Styles gallery එකේ **Heading 1** right-click කරන්න › **Modify…**', 'Size එක `18` ලෙස සකසා, **Bold** on කර, **Keep with next** tick වී ඇති බව බලන්න. **OK** click කරන්න.'],
       hints: ['Text කිසිවක් select කිරීම අවශ්‍ය නැත: ඔබ වෙනස් කරන්නේ style එකමයි.', 'Styles Pane button එකේද එක් එක් style එක අසල Modify… ඇත.'],
       success: 'ප්‍රධාන headings හයම එකවර වෙනස් විය.',
     },

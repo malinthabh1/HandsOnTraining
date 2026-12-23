@@ -125,6 +125,8 @@ npm run build
 - Fields keep their stored result until they're updated, as in Word, so a stale cross-reference stays stale until F9.
 - A header or footer belongs to the first section it's linked to; edits go to that owner.
 - `src/course/wiData.ts` has the documents and shared checks; `wordi.course.test.ts` solves every task.
+- Redrawing the page while a dialog or the ribbon has the focus keeps the caret: `keptPlace` / `placeAgain` in `dom.ts`.
+- The If rule's Compare to box takes a field name here; real Word needs a nested merge field (the lesson says so).
 - The deck's Ctrl + Shift + C / V for formatting is the old shortcut; current Word uses Ctrl + Alt + C / V.
 
 ### PowerPoint Intermediate (`src/ppt`, `desktop: true`)

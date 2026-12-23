@@ -1514,7 +1514,8 @@
 .wx-table th,
 .wx-table td {
   border: 1px solid #d5d5d5;
-  padding: 4px 8px;
+  padding: 4px 6px;
+  white-space: nowrap;
   text-align: left;
 }
 .wx-paper {

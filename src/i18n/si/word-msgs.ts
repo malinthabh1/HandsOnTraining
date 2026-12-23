@@ -180,6 +180,7 @@ export const WORD_EDITOR_MSGS: Record<string, string> = {
   'Page numbers added to the footer.': 'Footer එකට page numbers එක් කළා.',
   'Track Changes is on: your edits are marked.': 'Track Changes on ය: ඔබේ edits සලකුණු වේ.',
   'Track Changes is off.': 'Track Changes off ය.',
+  'No tracked changes are shown. Tick a reviewer in Show Markup.': 'Tracked changes කිසිවක් පෙන්වන්නේ නැත. Show Markup හි reviewer කෙනෙකු tick කරන්න.',
   'Accepted every change.': 'සියලු වෙනස්කම් accept කළා.',
   'Rejected every change.': 'සියලු වෙනස්කම් reject කළා.',
   'Accepted every change by {0}.': '{0} කළ සියලු වෙනස්කම් accept කළා.',

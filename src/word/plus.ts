@@ -51,8 +51,8 @@ export function builtIn(doc: WordDoc): Record<string, StyleDef> {
   return {
     Normal: { font: t.body, size: 11, color: '#000000', next: 'Normal' },
     Title: { based: 'Normal', next: 'Normal', font: t.head, size: 26, after: 6 },
-    'Heading 1': { based: 'Normal', next: 'Normal', font: t.head, size: 16, color: t.h1, before: 12, after: 3 },
-    'Heading 2': { based: 'Normal', next: 'Normal', font: t.head, size: 13, color: t.h2, before: 6, after: 2 },
+    'Heading 1': { based: 'Normal', next: 'Normal', font: t.head, size: 16, color: t.h1, before: 12, after: 3, keepNext: true },
+    'Heading 2': { based: 'Normal', next: 'Normal', font: t.head, size: 13, color: t.h2, before: 6, after: 2, keepNext: true },
     Caption: { based: 'Normal', next: 'Normal', size: 9, i: true, color: t.h2, after: 10 },
   };
 }

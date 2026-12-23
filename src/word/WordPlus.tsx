@@ -2,6 +2,7 @@
 import { useState } from 'react';
 import { DismissRegular } from '@fluentui/react-icons';
 import { Modal } from '../grid/Dialogs';
+import { Msg } from '../i18n/Msg';
 import { runsHtml } from './html';
 import { textOf, type Block, type Macro, type Para, type Run, type StyleDef, type TableBlock, type WordDoc } from './model';
 import { sections } from './model';
@@ -105,7 +106,7 @@ function StyleDialog({ doc, name, onSave, onClose }: { doc: WordDoc; name?: stri
         <label className="wx-check"><input type="checkbox" checked={!!d.keepNext} onChange={(e) => set({ keepNext: e.target.checked })} /> Keep with next</label>
       </div>
       <div className="wx-sample" style={{ fontFamily: eff.font, fontSize: `${Math.min(eff.size ?? 11, 22)}pt`, color, fontWeight: eff.b ? 700 : 400, fontStyle: eff.i ? 'italic' : 'normal' }}>Sample text in this style</div>
-      {note && <p className="dlg-note warn">{note}</p>}
+      {note && <p className="dlg-note warn"><Msg t={note} /></p>}
     </Modal>
   );
 }
@@ -228,7 +229,7 @@ function OneText({ title, label, initial = '', hint, okLabel, area, onSave, onCl
     >
       <label className="wx-one"><span>{label}</span>{area ? <textarea rows={3} value={v} onChange={(e) => setV(e.target.value)} /> : <input value={v} onChange={(e) => setV(e.target.value)} />}</label>
       {hint && <p className="dlg-note">{hint}</p>}
-      {note && <p className="dlg-note warn">{note}</p>}
+      {note && <p className="dlg-note warn"><Msg t={note} /></p>}
     </Modal>
   );
 }
@@ -307,7 +308,7 @@ function RuleDialog({ api, onClose }: { api: PlusApi; onClose: () => void }) {
         <label htmlFor="if-b">Otherwise insert this text:</label>
         <input id="if-b" value={r.b} onChange={(e) => set({ b: e.target.value })} />
       </div>
-      {note && <p className="dlg-note warn">{note}</p>}
+      {note && <p className="dlg-note warn"><Msg t={note} /></p>}
     </Modal>
   );
 }
@@ -354,7 +355,7 @@ function CompareDialog({ api, onClose }: { api: PlusApi; onClose: () => void }) 
     >
       <div className="dlg-grid"><label htmlFor="cm-a">Original document:</label>{sel('cm-a', a, setA)}<label htmlFor="cm-b">Revised document:</label>{sel('cm-b', b, setB)}</div>
       {!files.length && <p className="dlg-note">There are no other documents in this practice.</p>}
-      {note && <p className="dlg-note warn">{note}</p>}
+      {note && <p className="dlg-note warn"><Msg t={note} /></p>}
     </Modal>
   );
 }
@@ -539,7 +540,7 @@ export function SmartReplace({ api, onClose, onStep, onFindNext }: { api: PlusAp
             </div>
           </div>
         )}
-        {note && <p className="dlg-note">{note}</p>}
+        {note && <p className="dlg-note"><Msg t={note} /></p>}
       </div>
       <div className="dlg-foot">
         <button
@@ -613,9 +614,10 @@ function RecordDialog({ api, onStart, onClose }: { api: PlusApi; onStart: (name:
         <label htmlFor="rm-n">Macro name:</label><input id="rm-n" value={n} onChange={(e) => setN(e.target.value)} />
         <label htmlFor="rm-k">Assign macro to keyboard:</label>
         <select id="rm-k" value={key} onChange={(e) => setKey(e.target.value)}><option value="">(none)</option><option>Alt+1</option><option>Alt+2</option><option>Alt+3</option></select>
+        <label htmlFor="rm-s">Store macro in:</label><select id="rm-s"><option>{`${api.doc().name} (document)`}</option></select>
       </div>
       <p className="dlg-note">Everything you do until Stop Recording becomes a step. Use the keyboard to select text.</p>
-      {note && <p className="dlg-note warn">{note}</p>}
+      {note && <p className="dlg-note warn"><Msg t={note} /></p>}
     </Modal>
   );
 }
@@ -649,7 +651,7 @@ function EncryptDialog({ api, onClose }: { api: PlusApi; onClose: () => void }) 
       <p className="dlg-note practice">Practice: make up a password. Don’t use a real one. It isn’t kept anywhere.</p>
       <div className="dlg-grid"><label htmlFor="en-a">Password:</label><input id="en-a" type="password" autoComplete="off" value={a} onChange={(e) => setA(e.target.value)} /><label htmlFor="en-b">Reenter password:</label><input id="en-b" type="password" autoComplete="off" value={b} onChange={(e) => setB(e.target.value)} /></div>
       <p className="dlg-note">Caution: if you lose the password, it cannot be recovered.</p>
-      {note && <p className="dlg-note warn">{note}</p>}
+      {note && <p className="dlg-note warn"><Msg t={note} /></p>}
     </Modal>
   );
 }

@@ -8,6 +8,7 @@ import { CF_STYLES } from '../engine/cf';
 import { defaultDec, fmtLabel, formatValue, parseInput } from '../engine/format';
 import type { CfKind, CfStyle, NumFmt } from '../engine/types';
 import type { SpecialKind } from '../engine/data';
+import { Msg } from '../i18n/Msg';
 
 export type DialogState =
   | { kind: 'alert'; title: string; text: string }
@@ -371,7 +372,7 @@ export function FindDialog({
       <label className="dlg-check">
         <input type="checkbox" checked={whole} onChange={(e) => setWhole(e.target.checked)} /> Match entire cell contents
       </label>
-      {note && <p className="dlg-note">{note}</p>}
+      {note && <p className="dlg-note"><Msg t={note} /></p>}
       {found && found.length > 0 && (
         <ul className="dlg-list">
           {found.slice(0, 50).map((f, i) => (
@@ -734,7 +735,7 @@ export function ShareDialog({ title, onClose, onShare }: { title: string; onClos
           <option value="view">Can view</option>
         </select>
       </div>
-      {done && <p className="dlg-note pass">{done}</p>}
+      {done && <p className="dlg-note pass"><Msg t={done} /></p>}
     </Modal>
   );
 }

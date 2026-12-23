@@ -757,7 +757,7 @@ export default function WordRibbon({ s, run, title, tab, setTab }: { s: WState; 
                 { label: 'Accept This Change', onClick: () => run('accept', 'one') },
                 { label: 'Accept All Changes', onClick: () => run('accept', 'all') },
                 { label: 'Accept All Changes and Stop Tracking', onClick: () => run('accept', 'allStop') },
-                ...s.authors.map((a) => ({ label: `Accept All Changes by ${a}`, onClick: () => run('accept', `by:${a}`) })),
+                ...(dt ? [{ label: 'Accept All Changes Shown', onClick: () => run('accept', 'shown') }] : s.authors).map((a) => typeof a !== 'string' ? a : ({ label: `Accept All Changes by ${a}`, onClick: () => run('accept', `by:${a}`) })),
               ]}
             />
             <MenuBtn
@@ -768,7 +768,7 @@ export default function WordRibbon({ s, run, title, tab, setTab }: { s: WState; 
               items={[
                 { label: 'Reject This Change', onClick: () => run('reject', 'one') },
                 { label: 'Reject All Changes', onClick: () => run('reject', 'all') },
-                ...s.authors.map((a) => ({ label: `Reject All Changes by ${a}`, onClick: () => run('reject', `by:${a}`) })),
+                ...(dt ? [{ label: 'Reject All Changes Shown', onClick: () => run('reject', 'shown') }] : s.authors).map((a) => typeof a !== 'string' ? a : ({ label: `Reject All Changes by ${a}`, onClick: () => run('reject', `by:${a}`) })),
               ]}
             />
             <Col>

@@ -46,6 +46,7 @@ const wi4: ModuleSi = {
         'Emails සඳහා **Email** column එකක් සහ Outlook අවශ්‍යයි. Labels: පළමු එක සැලසුම් කර, **Update Labels** කරන්න.',
         'Merge කළ ලිපි අලුත් නමකින් save කරන්න. ප්‍රධාන document එක ලබන මාසය සඳහා fields තබා ගනී.',
       ],
+      tip: 'සැබෑ Word, Compare to සලකන්නේ සාමාන්‍ය text ලෙසයි. වෙනත් field එකක් සමඟ සැසඳීමට, එහි 0 type කර, Alt + F9 ඔබා, 0 select කර, ඒ වෙනුවට merge field එක ඇතුළු කරන්න.',
     },
   ],
   tasks: {
@@ -76,7 +77,7 @@ const wi4: ModuleSi = {
     rule: {
       title: 'එක් එක් ප්‍රතිඵලයට වෙනස් වාක්‍යයක්',
       steps: ['`[result]` select කරන්න. **Rules › If…Then…Else**.', 'Field එක **Output**, **Greater than or equal**, `Target` සමඟ සසඳන්න.', 'Insert this text: `Well done, target met.` Otherwise: `Let us review the plan together.`'],
-      hints: ['Compare to හි Target type කරන්න, එවිට එක් එක් කෙනා ඔවුන්ගේම target එක සමඟ සැසඳේ.', '“Greater than” නොව “Greater than or equal” තෝරන්න.'],
+      hints: ['Compare to හි Target type කරන්න, එවිට එක් එක් කෙනා ඔවුන්ගේම target එක සමඟ සැසඳේ. සැබෑ Word හි මෙම box එක ගන්නේ සාමාන්‍ය text පමණයි: පාඩමේ ඉඟිය බලන්න.', '“Greater than” නොව “Greater than or equal” තෝරන්න.'],
       success: 'Kasun සහ Nimal ට ප්‍රශංසාව; Rania සහ Ayesha ට සැලැස්ම එකට බැලීමට ආරාධනාව.',
     },
     preview: {

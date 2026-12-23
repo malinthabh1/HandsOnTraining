@@ -3,6 +3,7 @@ import { PPT_EDITOR_MSGS } from './si/ppt-msgs';
 import { PPTI_EDITOR_MSGS } from './si/ppti-msgs';
 import { PBI_EDITOR_MSGS } from './si/pbi-msgs';
 import { PA_EDITOR_MSGS, PA_MSGS } from './si/pa-msgs';
+import { DIALOG_MSGS } from './si/dialog-msgs';
 import { PC_EDITOR_MSGS } from './si/pc-msgs';
 
 /**
@@ -114,6 +115,7 @@ export const MSG_SI: Record<string, string> = {
   ...WORD_EDITOR_MSGS,
   ...PPT_EDITOR_MSGS,
   ...PPTI_EDITOR_MSGS,
+  ...DIALOG_MSGS,
   ...PBI_EDITOR_MSGS,
   ...PA_EDITOR_MSGS,
   // Power Fx errors and warnings show in the Studio too (formula bar, App checker).

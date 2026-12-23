@@ -2,6 +2,7 @@
 import { useEffect, useState } from 'react';
 import { ArrowDownRegular, ArrowUpRegular, DismissRegular, EyeOffRegular, EyeRegular } from '@fluentui/react-icons';
 import { Modal } from '../grid/Dialogs';
+import { Msg } from '../i18n/Msg';
 import { objText, rowsFromTsv, slideTitle, updObj, updSlide, type ChartData, type Deck, type Footer, type Obj, type ObjLink, type ShowSetup, type Slide } from './model';
 import { animOrder, BRAND, chartFromRows, chartRows, COLOR_SETS, fileSize, fontsUsed, inspectDeck, LIBRARY, librarySlides, linkLabel, objName, palette, renameSection, replaceFont, reuse, secRows, slideCm, summaryZoom, zoomObjs } from './plus';
 import { insertChart, SETUP, type PptApi } from './plusRun';
@@ -66,7 +67,7 @@ function ColorsDialog({ api, onClose }: PlusProps) {
         <label htmlFor="pq-cn">Name:</label>
         <input id="pq-cn" value={name} onChange={(e) => setName(e.target.value)} />
       </div>
-      {note && <p className="dlg-note warn">{note}</p>}
+      {note && <p className="dlg-note warn"><Msg t={note} /></p>}
     </Modal>
   );
 }
@@ -167,7 +168,7 @@ function ReplaceFonts({ api, onClose }: PlusProps) {
           ))}
         </select>
       </div>
-      {note && <p className="dlg-note pass">{note}</p>}
+      {note && <p className="dlg-note pass"><Msg t={note} /></p>}
     </Modal>
   );
 }
@@ -242,7 +243,7 @@ function NameDialog({ title, value, onSave, onClose }: { title: string; value: s
         <label htmlFor="pq-nm">Name:</label>
         <input id="pq-nm" value={n} onChange={(e) => setN(e.target.value)} />
       </div>
-      {note && <p className="dlg-note warn">{note}</p>}
+      {note && <p className="dlg-note warn"><Msg t={note} /></p>}
     </Modal>
   );
 }
@@ -439,7 +440,7 @@ function LinkDialog({ api, onClose }: PlusProps) {
           </div>
         )}
       </div>
-      {note && <p className="dlg-note warn">{note}</p>}
+      {note && <p className="dlg-note warn"><Msg t={note} /></p>}
     </Modal>
   );
 }
@@ -486,7 +487,7 @@ function ZoomDialog({ api, arg, onClose }: PlusProps) {
           </label>
         ))}
       </div>
-      {note && <p className="dlg-note warn">{note}</p>}
+      {note && <p className="dlg-note warn"><Msg t={note} /></p>}
     </Modal>
   );
 }
@@ -569,7 +570,7 @@ function ShowsDialog({ api, onClose, onShow }: PlusProps & { onShow: (id: string
             </div>
           </div>
         </div>
-        {note && <p className="dlg-note warn">{note}</p>}
+        {note && <p className="dlg-note warn"><Msg t={note} /></p>}
       </Modal>
     );
   }

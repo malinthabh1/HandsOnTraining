@@ -19,6 +19,8 @@ import {
   blockOf,
   caretFromPoint,
   caretOffsets,
+  keptPlace,
+  placeAgain,
   changeCase,
   clearInline,
   closestEl,
@@ -270,9 +272,13 @@ export default function WordEditor({ doc, onChange, onEvent, onUndo, onRedo, can
     if (lastOut.current && lastOut.current.blocks === doc.blocks) return;
     const focused = document.activeElement === page;
     const at = focused ? caretOffsets(page) : null;
+    // The keyboard is in a dialog or the ribbon: keep the caret's place for when it comes back.
+    const old = savedRange.current;
+    const kept = !focused && old && page.contains(old.startContainer) && page.contains(old.endContainer) ? keptPlace(page, old) : null;
     page.innerHTML = blocksHtml(doc.blocks);
     lastOut.current = doc;
     if (at) setCaret(page, at.start, at.end);
+    if (kept) savedRange.current = placeAgain(page, kept);
     const fn = afterRender.current;
     afterRender.current = null;
     fn?.();
@@ -333,7 +339,9 @@ export default function WordEditor({ doc, onChange, onEvent, onUndo, onRedo, can
     const r = pageRange(root);
     if (!r) return;
     savedRange.current = r.cloneRange();
-    const block = blockOf(r.startContainer, root);
+    // Ctrl + A can start the selection at the page itself: look at the first paragraph then.
+    const first = r.startContainer === root ? (root.children[r.startOffset] ?? root) : r.startContainer;
+    const block = blockOf(first, root);
     const el = r.startContainer instanceof HTMLElement ? r.startContainer : r.startContainer.parentElement;
     const cs = el ? getComputedStyle(el) : null;
     const tableEl = closestEl(r.startContainer, 'table', page);
@@ -438,10 +446,10 @@ export default function WordEditor({ doc, onChange, onEvent, onUndo, onRedo, can
   useEffect(() => {
     const el = canvasRef.current;
     if (!el) return;
-    const ro = new ResizeObserver(() => setFitZoom(Math.max(0.4, Math.min(1.25, (el.clientWidth - 48) / pageW))));
+    const ro = new ResizeObserver(() => setFitZoom(Math.max(doc.desktop ? 0.65 : 0.4, Math.min(1.25, (el.clientWidth - 48) / pageW))));
     ro.observe(el);
     return () => ro.disconnect();
-  }, [pageW]);
+  }, [pageW, doc.desktop]);
 
   // The selected picture's frame.
   useLayoutEffect(() => {
@@ -809,6 +817,7 @@ export default function WordEditor({ doc, onChange, onEvent, onUndo, onRedo, can
           recRef.current = null;
           commit({ ...d, macros: [...(d.macros ?? []), m] });
           cmd('macroRec', `${m.name}|${m.steps.length}`);
+          refocus();
           return say(m.steps.length ? `${m.name} saved with ${m.steps.length} step${m.steps.length === 1 ? '' : 's'}. View > Macros runs it.` : `${m.name} was saved, but it has no steps. Record again and use the ribbon, shortcuts or Replace All.`);
         }
         case 'markup':
@@ -1262,11 +1271,14 @@ export default function WordEditor({ doc, onChange, onEvent, onUndo, onRedo, can
     }
     if (!revisions(d).length) return say('There are no tracked changes in the document.');
     const author = scope.startsWith('by:') ? scope.slice(3) : undefined;
-    let next = settleRevisions(d, accept, author);
+    // “All Changes Shown”: only the reviewers ticked in Show Markup.
+    const shown = scope === 'shown' && hideBy.length ? [...new Set(revisions(d).map((r) => r.author))].filter((a) => !hideBy.includes(a)) : null;
+    if (shown && !shown.length) return say('No tracked changes are shown. Tick a reviewer in Show Markup.');
+    let next = shown ? shown.reduce((x, a) => settleRevisions(x, accept, a), d) : settleRevisions(d, accept, author);
     if (scope === 'allStop') next = { ...next, track: false };
     commit(next);
     cmd(accept ? 'accept' : 'reject', scope);
-    say(`${accept ? 'Accepted' : 'Rejected'} ${author ? `every change by ${author}` : 'every change'}.`);
+    say(`${accept ? 'Accepted' : 'Rejected'} ${author ? `every change by ${author}` : shown ? `every change by ${shown.join(', ')}` : 'every change'}.`);
   };
 
   /* -------------------------------------------------------------- comments */
@@ -1437,6 +1449,8 @@ export default function WordEditor({ doc, onChange, onEvent, onUndo, onRedo, can
       setPic(null);
     }
     if (docRef.current.desktop) {
+      // The browser reports a new selection a moment later; a fast shortcut must not use the old one.
+      if (ctrl || e.altKey || /^F\d/.test(k)) refreshSel();
       const low = k.toLowerCase();
       if (ctrl && !e.altKey && !e.shiftKey && ['b', 'i', 'u'].includes(low)) return stop(), run({ b: 'bold', i: 'italic', u: 'underline' }[low]!);
       if (k === 'F4' && !e.altKey && !ctrl) return stop(), run('repeat');
@@ -2003,12 +2017,23 @@ export default function WordEditor({ doc, onChange, onEvent, onUndo, onRedo, can
   };
 
   return (
-    <div className={`wd ${painter ? 'painting' : ''}`}>
+    <div
+      className={`wd ${painter ? 'painting' : ''}`}
+      onKeyDown={(e) => {
+        // After a choice in the ribbon, Word's own keys still act on the document.
+        const t = e.target as HTMLElement;
+        if (!docRef.current.desktop || e.defaultPrevented || t.isContentEditable || t.closest('[role=dialog],.wd-pane,textarea,input[type=text]')) return;
+        const alone = !e.ctrlKey && !e.metaKey && !e.altKey;
+        if (!(e.altKey && !e.ctrlKey && /^[1-3]$/.test(e.key)) && !(alone && /^F(3|4|9)$/.test(e.key))) return;
+        restore();
+        onKeyDown(e as React.KeyboardEvent<HTMLDivElement>);
+      }}
+    >
       {ribbonHost ? createPortal(ribbon, ribbonHost) : ribbon}
       <style>{cmCss + plusCss}</style>
       {doc.desktop && (doc.final || doc.encrypted || doc.label || rec) && (
         <div className="wx-bar">
-          {rec && <span className="rec">● Recording {rec.name}: {rec.steps.length} steps</span>}
+          {rec && <span className="rec">● Recording {rec.name}: {rec.steps.length} step{rec.steps.length === 1 ? '' : 's'}</span>}
           {rec && <button type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => run('macroStop')}>Stop Recording</button>}
           {doc.final && <span>MARKED AS FINAL</span>}
           {doc.final && <button type="button" onClick={() => run('final')}>Edit Anyway</button>}
@@ -2330,7 +2355,7 @@ export default function WordEditor({ doc, onChange, onEvent, onUndo, onRedo, can
           {access.length ? 'Accessibility: Investigate' : 'Accessibility: Good to go'}
         </button>
         {doc.track && <span className="wd-sb-track">Track Changes: On</span>}
-        {msg && <span className="msg">{msgIn(lang, msg)}</span>}
+        {msg && <span className="msg" title={msgIn(lang, msg)}>{msgIn(lang, msg)}</span>}
         <span className="wd-zoom">
           <button type="button" aria-label="Zoom out" onClick={() => run('zoom', 'out')}>
             −

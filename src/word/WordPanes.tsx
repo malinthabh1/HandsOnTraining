@@ -153,7 +153,7 @@ export function NavPane({
 function MentionInput({ value, onChange, onSubmit, placeholder, label, autoFocus }: { value: string; onChange: (v: string) => void; onSubmit: () => void; placeholder: string; label: string; autoFocus?: boolean }) {
   const at = /@([\p{L} ]{0,20})$/u.exec(value);
   const q = at?.[1].toLowerCase() ?? '';
-  const sugg = at ? PEOPLE.filter((p) => p.toLowerCase().startsWith(q.trimStart()) || p.toLowerCase().includes(q.trim())).slice(0, 5) : [];
+  const sugg = at ? PEOPLE.filter((p) => p.toLowerCase() !== q.trim() && ` ${p.toLowerCase()}`.includes(` ${q.trim()}`)).slice(0, 5) : [];
   const pick = (p: string) => onChange(value.slice(0, at!.index) + `@${p} `);
   return (
     <div className="wd-mention">

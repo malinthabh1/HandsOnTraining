@@ -7,7 +7,7 @@ const wi5: ModuleSi = {
     {
       title: 'වැඩි පාලනයකින් review කිරීම',
       body: [
-        '**Show Markup › Specific People** එක් reviewer කෙනෙකුගේ වෙනස්කම් පෙන්වයි. **Accept** හි එක් එක් කෙනා සඳහා “all changes by” තේරීමක් ඇත.',
+        '**Show Markup › Specific People** එක් reviewer කෙනෙකුගේ වෙනස්කම් පෙන්වයි. ඉන්පසු **Accept All Changes Shown** accept කරන්නේ ඒවා පමණයි.',
         '**Simple Markup**, **All Markup** සහ **No Markup** වෙනස් කරන්නේ පෙනුම පමණි. වෙනස්කම් තවමත් file එකේ ඇත.',
         'කෙනෙකු tracking නැතිව edit කළත්, **Review › Compare** versions දෙකක් අතර සෑම වෙනසක්ම සලකුණු කරයි. **Combine** reviewers කිහිප දෙනෙකුගේ පිටපත් එකතු කරයි.',
       ],
@@ -31,7 +31,7 @@ const wi5: ModuleSi = {
       body: [
         '**View › Macros › Record Macro**: නමක් සහ key එකක් දී, පියවර එක් වරක් කර, **Stop Recording** කරන්න. ඔබේ key එක ඒවා නැවත කරයි.',
         'Record කරන විට select කිරීමට [[Ctrl + A]] වැනි **keyboard** එක භාවිත කරන්න.',
-        'Macros ඇති file එකක් **.docm** ලෙස save කළ යුතුයි.',
+        'Word අලුත් macro එකක් තබන්නේ ඔබේම Normal template එකේ, එබැවින් එය ඔබේ සියලු documents වල ක්‍රියා කරයි. Macro එක document එක සමඟ යැවීමට **Store macro in** හි document එක තෝරන්න. එම file එක **.docm** ලෙස save කළ යුතුයි.',
       ],
       tip: 'Macros යනු ක්‍රියාත්මක වන code ය. ඔබ විශ්වාස කරන files වල පමණක් ඒවා enable කරන්න. ඔබේ සමාගම ඒවා අවහිර කර තිබිය හැක.',
     },
@@ -55,10 +55,10 @@ const wi5: ModuleSi = {
       title: 'වරකට එක් reviewer කෙනෙකු බැගින් බලන්න',
       steps: [
         '**Review › Show Markup**: **Kasun Perera** untick කරන්න, එවිට ඔබට පෙනෙන්නේ Rania ගේ වෙනස්කම් පමණි.',
-        '**Accept › Accept All Changes by Rania Haddad**.',
-        'නැවත සියලු reviewers පෙන්වන්න. Kasun, target එක 59,000 කර ඇත, එය වැරදියි: ඒ වෙනස **Reject** කරන්න.',
+        '**Accept › Accept All Changes Shown**.',
+        'නැවත සියලු reviewers පෙන්වන්න. Kasun, target එක 59,000 කර ඇත, එය වැරදියි: එහි click කර **Reject** කරන්න. Text එකක් මාරු කිරීම වෙනස්කම් දෙකකි, පැරණි text එක සහ අලුත් එක, එබැවින් දෙකම reject කරන්න.',
       ],
-      hints: ['Accept All Changes by … ඇත්තේ Accept menu එකේය.', 'නිවැරදි target එක 58,000 යි.'],
+      hints: ['Accept All Changes Shown ඔබ untick කළ reviewers ගේ වෙනස්කම් එලෙසම තබයි.', 'නිවැරදි target එක 58,000 යි.'],
       success: 'විශ්වාසදායක edits එක් පියවරකින් accept, වැරදි එක reject.',
     },
     compare: {
@@ -107,7 +107,7 @@ const wi5: ModuleSi = {
     },
     finish: {
       title: 'Comments පමණක් ඉඩ දී PDF එක සාදන්න',
-      steps: ['මෙය අවසානයට කරන්න. **Review › Restrict Editing**: **Comments**, ඉන්පසු **Yes, Start Enforcing Protection**.', '**File › Download as PDF** කර **Create bookmarks using: Headings** tick කරන්න.'],
+      steps: ['මෙය අවසානයට කරන්න. **Review › Restrict Editing**: **Comments**, ඉන්පසු **Yes, Start Enforcing Protection**.', '**File › Export** (Create PDF/XPS) කර **Create bookmarks using: Headings** tick කරන්න.'],
       hints: ['එම pane එකේම Stop Protection මගින් නැවත edit කළ හැක.'],
       success: 'Reviewers ට comment කළ හැක, වෙනස් කළ නොහැක. PDF එකට click කළ හැකි outline එකක් ඇත.',
     },

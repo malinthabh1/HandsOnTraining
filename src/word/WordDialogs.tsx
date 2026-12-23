@@ -1,6 +1,7 @@
 /** Dialogs of the Word practice: Replace, Word Count, Print / PDF, Share, Alt Text, pictures, Save As. */
 import { useState } from 'react';
 import { Modal } from '../grid/Dialogs';
+import { Msg } from '../i18n/Msg';
 import { PICTURES } from './model';
 
 export function ReplaceDialog({
@@ -48,7 +49,7 @@ export function ReplaceDialog({
             </label>
           </div>
         )}
-        {note && <p className="dlg-note">{note}</p>}
+        {note && <p className="dlg-note"><Msg t={note} /></p>}
       </div>
       <div className="dlg-foot">
         <button type="button" className="ghost" onClick={() => setNote(onReplace(what, withText, mc, ww))}>
@@ -116,10 +117,10 @@ export function PrintDialog({
   };
   return (
     <Modal
-      title={mode === 'pdf' ? 'Download as PDF' : 'Print'}
+      title={mode === 'pdf' ? (options ? 'Publish as PDF or XPS' : 'Download as PDF') : 'Print'}
       wide
       onClose={onClose}
-      okLabel={mode === 'pdf' ? 'Download' : 'Print'}
+      okLabel={mode === 'pdf' ? (options ? 'Publish' : 'Download') : 'Print'}
       onSubmit={() => {
         if (which === 'custom' && !valid(range)) return setNote(`Type pages like 1-3 or 2 (this document has ${pages} page${pages === 1 ? '' : 's'}).`);
         const r = which === 'all' ? 'all' : range.replace(/\s+/g, '');
@@ -176,8 +177,8 @@ export function PrintDialog({
           ))}
         </div>
       </div>
-      {note && <p className="dlg-note warn">{note}</p>}
-      {done && <p className="dlg-note pass">{done}</p>}
+      {note && <p className="dlg-note warn"><Msg t={note} /></p>}
+      {done && <p className="dlg-note pass"><Msg t={done} /></p>}
     </Modal>
   );
 }
@@ -219,7 +220,7 @@ export function WShareDialog({ name, onClose, onShare, app = 'Word' }: { name: s
           <option value="view">Can view</option>
         </select>
       </div>
-      {done && <p className="dlg-note pass">{done}</p>}
+      {done && <p className="dlg-note pass"><Msg t={done} /></p>}
     </Modal>
   );
 }
@@ -316,7 +317,7 @@ export function SaveAsDialog({ name, cloud, onClose, onSave, ext = '.docx', exam
         </div>
       </div>
       <p className="dlg-note practice">Practice: the file stays in this browser. A good name says what and when — e.g. “{example}”.</p>
-      {note && <p className="dlg-note warn">{note}</p>}
+      {note && <p className="dlg-note warn"><Msg t={note} /></p>}
     </Modal>
   );
 }
@@ -397,7 +398,7 @@ export function Backstage({ name, cloud, desktop, onClose, run }: { name: string
           {item('New', 'later', 'New document|Word (File > New > Blank document)', 'Blank document or a template')}
           {item('Save As', 'saveAs', undefined, 'Save a copy to OneDrive or this PC')}
           {item('Rename', 'rename', undefined, 'Change the file name')}
-          {item('Download as PDF', 'pdf', undefined, 'Export a read-only copy')}
+          {desktop ? item('Export', 'pdf', undefined, 'Create PDF/XPS Document') : item('Download as PDF', 'pdf', undefined, 'Export a read-only copy')}
           {item('Print', 'print', undefined, 'Ctrl + P')}
           {item('Share', 'share', undefined, 'Specific people, Can edit or Can view')}
           {item('Version History', 'versions', undefined, 'View or restore earlier versions')}

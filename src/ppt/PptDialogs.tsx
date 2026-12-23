@@ -5,6 +5,7 @@
 import { useState } from 'react';
 import { DismissRegular } from '@fluentui/react-icons';
 import { Modal } from '../grid/Dialogs';
+import { Msg } from '../i18n/Msg';
 import { applyDesign, DESIGNS, ICONS, iconSrc, STOCK, type Deck, type Slide } from './model';
 import SlideView from './SlideView';
 
@@ -135,7 +136,7 @@ export function PptPrintDialog({ deck, onClose, onPrint }: { deck: Deck; onClose
           <span className="pp-paper-n">Page 1 of {pages}</span>
         </div>
       </div>
-      {done && <p className="dlg-note pass">{done}</p>}
+      {done && <p className="dlg-note pass"><Msg t={done} /></p>}
     </Modal>
   );
 }

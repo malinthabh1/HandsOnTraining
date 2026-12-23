@@ -80,7 +80,7 @@ const wi1: WordModule = {
     {
       id: 'modify',
       title: 'Modify Heading 1',
-      steps: ['On **Home**, right-click **Heading 1** in the Styles gallery › **Modify…**', 'Set the size to `18`, turn on **Bold** and tick **Keep with next**. Click **OK**.'],
+      steps: ['On **Home**, right-click **Heading 1** in the Styles gallery › **Modify…**', 'Set the size to `18`, turn on **Bold** and check that **Keep with next** is ticked. Click **OK**.'],
       hints: ['You don’t need to select any text: you are changing the style itself.', 'The Styles Pane button also has Modify… next to each style.'],
       success: 'All six main headings changed at once.',
       check: ({ doc }) => {
