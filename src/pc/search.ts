@@ -85,7 +85,10 @@ export function parseSearch(q: string): Test {
       }
       const w = word.replace(/^-(?=\w)/, '').toLowerCase();
       if (w.length < word.length) not = true;
-      t = (n) => n.toLowerCase().includes(w);
+      if (/[*?]/.test(w)) {
+        const re = new RegExp(`^${w.replace(/[.+^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '.*').replace(/\?/g, '.')}$`);
+        t = (n) => re.test(n.toLowerCase());
+      } else t = (n) => n.toLowerCase().includes(w);
     }
     if (!t) continue;
     const test = t;

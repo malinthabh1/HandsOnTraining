@@ -35,7 +35,6 @@ function proFs(): Fs {
     Downloads: folder(at(12, 1)),
     'Downloads/Invoice 4471.pdf': file(at(11, 18), 210, { body: 'Invoice 4471 from Lanka Threads. 40 cones of black thread. Total: Rs 18,400.' }),
     'Downloads/Invoice 4472.pdf': file(at(11, 25), 198, { body: 'Invoice 4472 from Needle House. 200 needles, size 90. Total: Rs 9,600.' }),
-    [FAKE_PDF]: file(at(11, 30), 940, { threat: 'Trojan:Win32/FakeInvoice' }),
     'Downloads/Supplier price list.xlsx': file(at(11, 28), 180),
     [INSTALLERS[0]]: file(at(3, 4), 184320),
     [INSTALLERS[1]]: file(at(5, 12), 98304),
@@ -74,6 +73,9 @@ function proFs(): Fs {
     [`${ARCHIVE}/Output 2024.xlsx`]: file(at(12, 19, 10, 2024), 890, C),
   };
 }
+
+/** The program dressed up as an invoice, only in the module about files. */
+export const fakeInvoice: Fs = { [FAKE_PDF]: file(at(11, 30), 940, { threat: 'Trojan:Win32/FakeInvoice' }) };
 
 export const ADDRESS = 'Factory Stores, 14 Harbour Road, Colombo 15';
 const CLIPS: Clip[] = [
@@ -133,6 +135,7 @@ export function searchFinds(pc: PcState, want: string[], what: 'pdf' | 'report')
   }
   if (!t) return fail('In Documents, type report NOT draft kind:document in the search box. Leave the results on screen.');
   if (t.path !== DOCS) return fail('Search from Documents: open it first, then type in the search box.');
+  if (/\bNOT\s+draft|(^|\s)-draft/.test(t.q) && !/kind:\s*=?\s*doc/i.test(t.q)) return fail('Add kind:document to your search, so it finds only documents and not the Reports folder.');
   return fail('The search should find the report documents without the drafts: report NOT draft, with NOT in capitals.');
 }
 

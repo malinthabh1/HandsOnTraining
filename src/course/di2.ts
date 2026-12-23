@@ -1,5 +1,5 @@
 import { newWin } from '../pc/model';
-import { archiveOnline, DOCS, FAKE_PDF, fail, FULL_PLAN, NOV_PDFS, ok, OUTSIDER, photosRenamed, PLAN, proPc, ran, REPORT_DOCS, searchFinds } from './pciData';
+import { archiveOnline, DOCS, FAKE_PDF, fail, fakeInvoice, FULL_PLAN, NOV_PDFS, ok, OUTSIDER, photosRenamed, PLAN, proPc, ran, REPORT_DOCS, searchFinds } from './pciData';
 import { quizCheck, type PcModule, type QuizQuestion } from './types';
 
 const FILES: QuizQuestion[] = [
@@ -22,6 +22,11 @@ const FILES: QuizQuestion[] = [
     why: 'Free up space keeps the files in OneDrive and removes only the copy on this PC. Always keep on this device does the opposite.',
   },
 ];
+
+const withFake = () => {
+  const p = proPc();
+  return { ...p, fs: { ...p.fs, ...fakeInvoice } };
+};
 
 const di2: PcModule = {
   id: 'di2',
@@ -106,7 +111,7 @@ const di2: PcModule = {
       title: 'Spot the fake invoice',
       steps: ['Open **Downloads** and turn on the Preview pane ([[Alt + P]]). Click each invoice to see what’s in it.', 'One shows no preview. Turn on **View › Show › File name extensions** and look at its full name.', 'Delete the file that’s really a program.'],
       hints: ['A real invoice ends in .pdf. A program ends in .exe.', 'Select the fake and press Delete. Don’t open it.'],
-      success: 'It was invoice.pdf.exe all along. With extensions showing, that trick doesn’t work on you.',
+      success: 'It was Delivery invoice.pdf.exe all along. With extensions showing, that trick doesn’t work on you.',
       check: ({ pc, log }) => {
         if (pc.pro!.pane !== 'preview' && !ran(log, 'pane', (d) => d === 'preview')) return fail('Turn on the Preview pane: Alt + P, or View ▾ › Preview pane.');
         if (!pc.exView.ext) return fail('Turn on View ▾ › Show › File name extensions.');
@@ -179,7 +184,7 @@ const di2: PcModule = {
       check: ({ answers }) => quizCheck('quiz', FILES, answers),
     },
   ],
-  build: () => newWin(proPc(), 'explorer', { ex: { tabs: [{ path: DOCS, back: [], fwd: [] }], tab: 0, sel: [], search: '' }, x: 60, y: 24, w: 1040, h: 600 }),
+  build: () => newWin(withFake(), 'explorer', { ex: { tabs: [{ path: DOCS, back: [], fwd: [] }], tab: 0, sel: [], search: '' }, x: 60, y: 24, w: 1040, h: 600 }),
 };
 
 export default di2;

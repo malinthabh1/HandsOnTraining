@@ -12,7 +12,7 @@ const EDGE: QuizQuestion[] = [
     why: 'Each profile has its own favourites, passwords, history and sign-ins, so work and home never mix.',
   },
   {
-    q: 'You highlighted a PDF in Edge and closed the tab without saving. What happened to the highlights?',
+    q: 'You highlighted a PDF in Edge and closed the tab. Edge warned you, but you left without saving. What happened to the highlights?',
     options: ['They’re lost', 'Edge saved them by itself', 'They’re in the Downloads folder'],
     answer: 0,
     why: 'Highlights and comments are part of the PDF only after you save it: Ctrl + S.',
@@ -99,7 +99,7 @@ const di3: PcModule = {
       success: 'Full titles down the side, and the page you always need at the top.',
       check: ({ pc }) => {
         if (!edgeWins(pc).some((w) => w.edge!.vertical)) return fail('Turn on vertical tabs: Tab actions ▾ at the top left of Edge.');
-        return allTabs(pc).some((t) => t.pinned && t.url.startsWith(INTRANET) && !t.url.slice(INTRANET.length + 1)) ? ok : fail('Right-click the Factory intranet tab and choose Pin tab.');
+        return allTabs(pc).some((t) => t.pinned && t.url.startsWith(INTRANET) && t.url !== OUTPUT && t.url !== TARGETS) ? ok : fail('Right-click the Factory intranet tab and choose Pin tab.');
       },
     },
     {
@@ -108,7 +108,13 @@ const di3: PcModule = {
       steps: ['Right-click the **November output** tab, choose **Add tab to new group** and name the group `Month end`.', 'Right-click the **December targets** tab and choose **Add tab to group: Month end**.'],
       hints: ['Type the name and press Enter.', 'Click the group’s name to fold its tabs away, and again to show them.'],
       success: 'One label for the whole job. Fold it away when you’re busy with something else.',
-      check: ({ pc }) => hasTabGroup(pc),
+      check: ({ pc }) => {
+        const r = hasTabGroup(pc);
+        if (!r.pass) return r;
+        const both = edgeWins(pc).flatMap((w) => (w.edge!.groups ?? []).filter((g) => [OUTPUT, TARGETS].every((u) => w.edge!.tabs.some((t) => t.group === g.id && t.url === u))));
+        if (!both.length) return fail('Put the November output and December targets tabs in the same group.');
+        return both.some((g) => /month.?end/i.test(g.name)) ? ok : fail('Name the group Month end: right-click its label and choose Rename or recolour group.');
+      },
     },
     {
       id: 'split',
@@ -148,7 +154,7 @@ const di3: PcModule = {
       success: 'No adverts, bigger text, and someone to read it to you.',
       check: ({ log }) => {
         if (!ran(log, 'reader', (d) => d === ARTICLE)) return fail('Open the Line balancing tab and press F9.');
-        return ran(log, 'readAloud') ? ok : fail('Now start Read aloud: Ctrl + Shift + U.');
+        return ran(log, 'readAloud', (d) => d === ARTICLE) ? ok : fail('Now start Read aloud: Ctrl + Shift + U.');
       },
     },
     {
@@ -166,8 +172,8 @@ const di3: PcModule = {
       hints: ['Leave Immersive Reader or not: both work.', 'Right-click the page itself, not its tab.'],
       success: 'A picture of the whole page to paste, and a code for the phone.',
       check: ({ log }) => {
-        if (!ran(log, 'webCapture', (d) => d.startsWith('full|'))) return fail('Press Ctrl + Shift + S and choose Capture full page.');
-        return ran(log, 'qr') ? ok : fail('Now right-click the page and choose Create QR code for this page.');
+        if (!ran(log, 'webCapture', (d) => d === `full|${ARTICLE}`)) return fail(ran(log, 'webCapture', (d) => d.startsWith('full|')) ? 'That was another page. Go to the Line balancing tab and capture it there.' : 'Press Ctrl + Shift + S and choose Capture full page.');
+        return ran(log, 'qr', (d) => d === ARTICLE) ? ok : fail('On the Line balancing page, right-click the page and choose Create QR code for this page.');
       },
     },
     {

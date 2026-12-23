@@ -564,6 +564,13 @@ a.card:hover {
   border-bottom: 1px solid var(--line);
   vertical-align: top;
 }
+/* Sinhala words are longer: keep three columns inside the notes. */
+:lang(si) .learn-table {
+  font-size: 0.78rem;
+}
+:lang(si) .learn-table :is(th, td) {
+  padding: 5px 4px;
+}
 .learn-table th {
   background: var(--bg);
   font-weight: 600;

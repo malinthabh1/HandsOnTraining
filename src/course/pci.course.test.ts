@@ -190,6 +190,8 @@ describe('Computer Skills Intermediate course', () => {
     l.msg('group', /second tab/);
     l.edge((e) => ({ ...e, tabs: e.tabs.map((t) => (t.url === TARGETS ? { ...t, group: 1 } : t)) }));
     l.msg('group', /Name the group/);
+    l.edge((e) => ({ ...e, groups: [{ id: 1, name: 'x', color: '#000' }] }));
+    l.msg('group', /Name the group Month end/);
     l.edge((e) => ({ ...e, groups: [{ id: 1, name: 'Month end', color: '#000' }] }));
     l.pass('group');
     l.cmd('tabSearch', OUTPUT);
@@ -207,6 +209,8 @@ describe('Computer Skills Intermediate course', () => {
     l.pass('reader');
     l.cmd('translate', NEEDLES_DE);
     l.pass('translate');
+    l.cmd('webCapture', `full|${NEEDLES_DE}`);
+    l.msg('share', /another page/);
     l.cmd('webCapture', `full|${ARTICLE}`);
     l.cmd('qr', ARTICLE);
     l.pass('share');
@@ -329,6 +333,7 @@ describe('the Intermediate computer', () => {
     expect(names('size:>1GB')).toEqual(['Training videos 2024.mp4', 'Line photos 2024.zip']);
     expect(names('"line output" kind:document')).toHaveLength(2);
     expect(names('audit OR safety')).toHaveLength(2);
+    expect(names('*.pdf')).toEqual(names('ext:.pdf'));
     expect(names('ext:pdf invoice')).toHaveLength(2);
     expect(names('desktop.ini', 'Downloads')).toEqual([]);
     expect(searchHits(fs, 'Downloads', 'desktop.ini', true)).toHaveLength(1);

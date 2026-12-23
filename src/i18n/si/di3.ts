@@ -109,7 +109,7 @@ const di3: ModuleSi = {
           why: 'එක් එක් profile එකට එහිම favourites, passwords, history සහ sign-ins ඇත, එබැවින් රැකියාව සහ නිවස කිසිදා මිශ්‍ර නොවේ.',
         },
         {
-          q: 'ඔබ Edge හි PDF එකක් highlight කර save නොකර tab එක වැසුවා. Highlights වලට කුමක් වූවාද?',
+          q: 'ඔබ Edge හි PDF එකක් highlight කර tab එක වැසුවා. Edge අනතුරු ඇඟවූවත් ඔබ save නොකර ඉවත් වුණා. Highlights වලට කුමක් වූවාද?',
           options: ['ඒවා නැති විය', 'Edge ඒවා තනිවම save කළා', 'ඒවා Downloads folder එකේ ඇත'],
           why: 'Highlights සහ comments, PDF එකේ කොටසක් වන්නේ ඔබ save කළ පසු පමණි: Ctrl + S.',
         },

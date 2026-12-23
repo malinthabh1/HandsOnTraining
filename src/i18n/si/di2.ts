@@ -80,7 +80,7 @@ const di2: ModuleSi = {
         'ඇත්තටම program එකක් වන file එක මකන්න.',
       ],
       hints: ['සැබෑ invoice එකක් .pdf වලින් අවසන් වේ. Program එකක් .exe වලින් අවසන් වේ.', 'ව්‍යාජ එක select කර Delete ඔබන්න. එය විවෘත නොකරන්න.'],
-      success: 'එය මුල සිටම invoice.pdf.exe එකක්. Extensions පෙනෙන විට ඒ උපක්‍රමයට ඔබ හසු නොවේ.',
+      success: 'එය මුල සිටම Delivery invoice.pdf.exe ය. Extensions පෙනෙන විට ඒ උපක්‍රමයට ඔබ හසු නොවේ.',
     },
     tidy: {
       title: 'Folder එකක් group කර file එකක path එක යවන්න',

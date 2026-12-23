@@ -266,7 +266,8 @@ export default function Explorer({ win, api }: { win: Win; api: Api }) {
     let name = text.trim();
     if (pro && sel.length > 1 && sel.includes(from)) {
       setRenaming(null);
-      const base = ext ? stem(name) : name;
+      // With extensions shown, only the part before the extension counts, and it can't be empty.
+      const base = (ext ? (/^\.\w+$/.test(name) ? '' : stem(name)) : name).trim();
       if (!base || name === shownName(old, e, ext)) return;
       if (BAD_CHARS.test(base)) return api.say('A file name can’t contain any of these characters: \\ / : * ? " < > |');
       const list = sorted.map((i) => i.path).filter((p) => sel.includes(p));

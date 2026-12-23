@@ -172,6 +172,10 @@ export default function PcDesktop({ pc, onChange, onEvent, onUndo, ribbonHost, t
     return () => ro.disconnect();
   }, [kbd]);
 
+  useEffect(() => {
+    if (start) setAssist(null);
+  }, [start]);
+
   const closeMenus = () => {
     setStart(false);
     setStartAll(false);
@@ -428,16 +432,20 @@ export default function PcDesktop({ pc, onChange, onEvent, onUndo, ribbonHost, t
         power('lock');
         return true;
       case 'Win+D': {
-        if (hidden) {
-          const ids = hidden;
+        // Only this desktop's windows count: with one open, the key hides again.
+        const open = p.wins.filter((w) => w.state !== 'min' && onDesk(p, w)).map((w) => w.id);
+        const back = p.wins.filter((w) => hidden?.includes(w.id) && onDesk(p, w)).map((w) => w.id);
+        const show = !open.length && back.length > 0;
+        if (show) {
+          const ids = back;
           set((s) => ({ ...s, wins: s.wins.map((w) => (ids.includes(w.id) ? { ...w, state: w.wasMax ? 'max' : 'normal' } : w)) }));
           setHidden(null);
         } else {
-          const ids = p.wins.filter((w) => w.state !== 'min' && onDesk(p, w)).map((w) => w.id);
+          const ids = open;
           set((s) => ({ ...s, wins: s.wins.map((w) => (ids.includes(w.id) ? { ...w, state: 'min' as const, wasMax: w.state === 'max' } : w)) }));
           setHidden(ids);
         }
-        cmd('showDesktop', hidden ? 'back' : 'show');
+        cmd('showDesktop', show ? 'back' : 'show');
         return true;
       }
       case 'Win+M':
@@ -1133,7 +1141,7 @@ export default function PcDesktop({ pc, onChange, onEvent, onUndo, ribbonHost, t
             <button type="button" onClick={() => (set((p) => (p.pro?.mfaLeft ? { ...p, pro: { ...p.pro, mfaLeft: p.pro.mfaLeft - 1 } } : { ...p, mfa: { state: 'denied', reported: false } })), cmd('mfa', 'deny'))}>
               No, it’s not me
             </button>
-            <button type="button" className="primary" onClick={() => (set((p) => ({ ...p, mfa: { state: 'approved', reported: false } })), cmd('mfa', 'approve'))}>
+            <button type="button" className="primary" onClick={() => (set((p) => ({ ...p, mfa: { state: 'approved', reported: false } })), cmd('mfa', 'approve'), pro && say('You let someone in Lagos sign in to your account.'))}>
               Yes
             </button>
           </div>
@@ -1266,7 +1274,7 @@ export default function PcDesktop({ pc, onChange, onEvent, onUndo, ribbonHost, t
               <SnapLayouts onPick={() => undefined} />
             </div>
           )}
-          {assist && <SnapAssist pc={pc} zone={assist.zones[0]} used={assist.used} onPick={(id) => snapTo(id, assist.zones[0], 'assist')} onClose={() => setAssist(null)} />}
+          {assist && assist.used.every((id) => pc.wins.some((w) => w.id === id && w.snap && w.state !== 'min')) && <SnapAssist pc={pc} zone={assist.zones[0]} used={assist.used} onPick={(id) => snapTo(id, assist.zones[0], 'assist')} onClose={() => setAssist(null)} />}
           {snapHint && <div className={`pc-snaphint ${snapHint}`} />}
           {pc.wins.map(frame)}
 
@@ -1560,7 +1568,7 @@ export default function PcDesktop({ pc, onChange, onEvent, onUndo, ribbonHost, t
               pro={pro}
               onPick={(k) => {
                 // Duplicating the screen turns on Do not disturb, so pop-ups stay hidden.
-                set((p) => ({ ...p, pro: { ...p.pro!, project: k, dnd: k === 'duplicate' ? true : p.pro!.dnd } }));
+                set((p) => ({ ...p, pro: { ...p.pro!, project: k, dnd: k === 'duplicate' ? true : p.pro!.project === 'duplicate' ? false : p.pro!.dnd } }));
                 cmd('project', k);
                 setPop(null);
                 if (k === 'duplicate') say('The second screen now shows the same as this one. Do not disturb turned on, so pop-ups stay hidden.');

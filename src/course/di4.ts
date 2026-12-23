@@ -137,7 +137,7 @@ const di4: PcModule = {
       id: 'fix',
       title: 'Fix a crashing app and a stubborn printer',
       steps: ['Outlook keeps crashing. In **Settings › Apps › Installed apps**, click **⋯** next to **Outlook**, then **Advanced options**, then **Repair**.', 'The printer doesn’t answer. In **Settings › Bluetooth & devices › Printers & scanners**, remove **Floor 2 printer**, then add it again.'],
-      hints: ['Repair keeps the app’s data. Reset deletes it.', 'After removing it, click Add, then Add device.'],
+      hints: ['Repair keeps the app’s data. Reset deletes it.', 'After removing it, click Add, then Add device.', 'On some PCs Outlook is part of Microsoft 365 in this list. There, choose Modify, then Quick Repair.'],
       success: 'Two problems fixed without waiting for IT.',
       check: ({ pc, log }) => {
         if (!pc.pro!.repaired.includes('Outlook')) return fail('Repair Outlook: Settings › Apps › Installed apps › ⋯ › Advanced options › Repair.');

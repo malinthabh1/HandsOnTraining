@@ -83,7 +83,7 @@ const di4: ModuleSi = {
         'Outlook නිතර crash වේ. **Settings › Apps › Installed apps** හි **Outlook** අසල **⋯** click කර, **Advanced options**, ඉන්පසු **Repair** click කරන්න.',
         'Printer එක පිළිතුරු දෙන්නේ නැත. **Settings › Bluetooth & devices › Printers & scanners** හි **Floor 2 printer** ඉවත් කර, ඉන්පසු නැවත එක් කරන්න.',
       ],
-      hints: ['Repair, app එකේ data තබා ගනී. Reset ඒවා මකයි.', 'එය ඉවත් කළ පසු Add click කර, ඉන්පසු Add device.'],
+      hints: ['Repair, app එකේ data තබා ගනී. Reset ඒවා මකයි.', 'එය ඉවත් කළ පසු Add click කර, ඉන්පසු Add device.', 'සමහර PCs වල Outlook මේ ලැයිස්තුවේ Microsoft 365 හි කොටසකි. එවිට Modify, ඉන්පසු Quick Repair තෝරන්න.'],
       success: 'IT එනතුරු නොසිටම ගැටලු දෙකක් විසඳුවා.',
     },
     updates: {

@@ -111,11 +111,17 @@ export default function Edge({ win, api }: { win: Win; api: Api }) {
     if (ed.tabs.length === 1) return api.close(win.id);
     setEd((e) => ({ ...e, tabs: e.tabs.filter((_, j) => j !== i), tab: Math.max(0, e.tab > i || e.tab === e.tabs.length - 1 ? e.tab - 1 : e.tab) }));
   }
+  function duplicate(i: number) {
+    setEd((e) => ({ ...e, tabs: [...e.tabs.slice(0, i + 1), { ...e.tabs[i], pinned: undefined }, ...e.tabs.slice(i + 1)], tab: i + 1 }));
+    setEd((e) => ({ ...e, ...arrange(e.tabs, e.tab) }));
+    api.cmd('newTab');
+  }
   function reopen() {
     const t = pc.edge.closed[0];
     if (!t) return api.say('There’s no closed tab to reopen.');
     api.set((p) => ({ ...p, edge: { ...p.edge, closed: p.edge.closed.slice(1) } }));
-    setEd((e) => ({ ...e, tabs: [...e.tabs, t], tab: e.tabs.length }));
+    // Back into its group, if it had one.
+    setEd((e) => ({ ...e, ...arrange([...e.tabs, t], e.tabs.length) }));
     api.cmd('reopenTab', t.url);
   }
 
@@ -386,8 +392,11 @@ export default function Edge({ win, api }: { win: Win; api: Api }) {
                   href="#"
                   onClick={(e) => {
                     e.preventDefault();
-                    if (l.download) download(l.download);
-                    else if (l.url) go(l.url);
+                    if (l.download) {
+                      // The click would close the downloads list again.
+                      e.stopPropagation();
+                      download(l.download);
+                    } else if (l.url) go(l.url);
                   }}
                 >
                   {l.download ? '⬇ ' : ''}
@@ -526,7 +535,7 @@ export default function Edge({ win, api }: { win: Win; api: Api }) {
   const tabMenu = (i: number, t: EdgeTab) => [
     { label: 'New tab to the right', onClick: () => newTab() },
     { label: 'Reload', onClick: () => refresh() },
-    { label: 'Duplicate tab', onClick: () => newTab(t.url) },
+    { label: 'Duplicate tab', onClick: () => (pro ? duplicate(i) : newTab(t.url)) },
     ...(pro
       ? [
           { label: t.pinned ? 'Unpin tab' : 'Pin tab', onClick: () => pinTab(i) },

@@ -121,6 +121,7 @@ const di5: PcModule = {
       hints: ['Don’t double-click it: scan first.', 'The menu item is at the bottom.'],
       success: 'Defender put it in quarantine, where it can’t run.',
       check: ({ pc, log }) => {
+        if (!pc.fs[PARCEL] && !ran(log, 'threatRemoved')) return fail('You deleted the file yourself. Let Defender deal with it: reset the practice and scan it.');
         if (!ran(log, 'scan', (d) => d === PARCEL || d === 'quick' || d === 'Downloads')) return fail('In Downloads, right-click Parcel label and choose Scan with Microsoft Defender.');
         if (pc.fs[PARCEL]) return fail('The scan found a threat. Click Start actions in Windows Security.');
         return ran(log, 'threatRemoved', (d) => d.includes(baseName(PARCEL))) ? ok : fail('You deleted the file yourself. Let Defender deal with it: reset the practice and scan it.');
