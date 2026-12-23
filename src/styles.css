@@ -520,7 +520,10 @@ a.card:hover {
 }
 .learn-closed .learn-toggle {
   margin: 8px 4px;
-  padding: 3px 6px;
+  padding: 8px 3px;
+  writing-mode: vertical-rl;
+  font-weight: 600;
+  color: var(--ink);
 }
 .learn-scroll {
   overflow: auto;
@@ -698,6 +701,7 @@ a.card:hover {
 }
 .steps li {
   margin-bottom: 6px;
+  overflow-wrap: anywhere;
 }
 .hints {
   list-style: none;
@@ -1157,6 +1161,16 @@ a.card:hover {
   }
   .mod {
     height: auto;
+    overflow-x: clip;
+  }
+  .mod-body > *,
+  .ribbon-host {
+    min-width: 0;
+    max-width: 100vw;
+  }
+  .learn-closed .learn-toggle {
+    writing-mode: horizontal-tb;
+    align-self: flex-start;
   }
   .mod > .topbar {
     flex-wrap: wrap;

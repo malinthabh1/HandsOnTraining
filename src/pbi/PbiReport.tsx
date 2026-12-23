@@ -41,7 +41,7 @@ export default function ReportCanvas({ m, pbix, page, base, editable, sel, onSel
   useEffect(() => {
     const el = wrap.current;
     if (!el) return;
-    const ro = new ResizeObserver(() => setK(Math.max(0.3, Math.min((el.clientWidth - 24) / PAGE_W, (el.clientHeight - 24) / PAGE_H))));
+    const ro = new ResizeObserver(() => setK(Math.max(0.15, Math.min((el.clientWidth - 24) / PAGE_W, (el.clientHeight - 24) / PAGE_H))));
     ro.observe(el);
     return () => ro.disconnect();
   }, []);

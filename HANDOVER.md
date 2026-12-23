@@ -103,6 +103,10 @@ npm run build
   module page's `key`, so an open module reloads after a reset or undo. The undo offer
   (`src/ui/ResetNote.tsx`) is dropped when the route changes. The header's "Reset sheets/
   computer…" button is different: it only rebuilds the practice file and keeps the ticks.
+- The event log is saved next to the practice file (`epl:wb:<id>:v<n>:log`), so checks that look at
+  steps survive a reload. A pending save is flushed when the module closes.
+- `src/pages/paneKeys.ts`: F6 moves between practice, tasks and header; app shortcuts (F5, Ctrl + S…)
+  pressed while the focus is on the tasks or notes are passed to the editor.
 - Editors log events (`{type:'cmd', name, detail}`, and for PPT also `{type:'show', …}`).
   Checks read the model plus that log; for example, `checkTheme` needs both a theme other
   than Office and a `variant` command.

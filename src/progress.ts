@@ -184,6 +184,26 @@ export function mergeProgress(cur: Progress, incoming: unknown): Progress {
 const wbKey = (id: string, version: number) => `epl:wb:${id}:v${version}`;
 
 /** The saved practice workbook (Excel) or document (Word) of a module. */
+/** What the learner did in the practice file: some checks look at the steps, not only the result. */
+const logKey = (id: string, version: number) => `${wbKey(id, version)}:log`;
+
+export function loadLog<T>(id: string, version: number): T[] {
+  try {
+    const l: unknown = JSON.parse(localStorage.getItem(logKey(id, version)) ?? '[]');
+    return Array.isArray(l) ? (l as T[]) : [];
+  } catch {
+    return [];
+  }
+}
+
+export function saveLog(id: string, version: number, log: unknown[]) {
+  try {
+    localStorage.setItem(logKey(id, version), JSON.stringify(log));
+  } catch {
+    /* ignore */
+  }
+}
+
 export function loadWorkbook<T = Workbook>(id: string, version: number): T | null {
   try {
     const raw = localStorage.getItem(wbKey(id, version));
@@ -203,4 +223,5 @@ export function saveWorkbook(id: string, version: number, wb: unknown) {
 
 export function clearWorkbook(id: string, version: number) {
   localStorage.removeItem(wbKey(id, version));
+  localStorage.removeItem(logKey(id, version));
 }

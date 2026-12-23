@@ -131,7 +131,7 @@ const module5: CourseModule = {
         'Click **Replace All**.',
       ],
       hints: ['Replace All fixes every cell at once; Excel tells you how many it changed.', 'Column B should have only L01–L05 afterwards.'],
-      success: 'One step instead of editing six cells by hand, and no typos.',
+      success: 'One step instead of editing seven cells by hand, and no typos.',
       check: ({ sheet, log }) => {
         const v = sheet(S.clean);
         const bad = rowsOf(v, 'B').findIndex(([b]) => String(b ?? '').startsWith('Line'));

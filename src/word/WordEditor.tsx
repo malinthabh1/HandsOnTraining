@@ -31,6 +31,7 @@ import {
   paintLook,
   pageRange,
   selectedBlocks,
+  showCells,
   selectLineAt,
   selectRange,
   selectSentenceAt,
@@ -368,7 +369,10 @@ export default function WordEditor({ doc, onChange, onEvent, onUndo, onRedo, can
   }, []);
 
   useEffect(() => {
-    const on = () => refreshSel();
+    const on = () => {
+      refreshSel();
+      showCells(pageRef.current);
+    };
     document.addEventListener('selectionchange', on);
     return () => document.removeEventListener('selectionchange', on);
   }, [refreshSel]);
@@ -1555,6 +1559,13 @@ export default function WordEditor({ doc, onChange, onEvent, onUndo, onRedo, can
           if (sib && (sib.tagName === 'HR' || sib.classList.contains('toc') || sib.classList.contains('pic-p') || sib.tagName === 'TABLE')) {
             stop();
             if (sib.tagName === 'TABLE') return say('To delete a table, use Table Layout > Delete > Delete Table.');
+            sib.remove();
+            sync(true);
+            return;
+          }
+          // Backspace after an empty line removes the empty line; the heading below keeps its style.
+          if (k === 'Backspace' && sib?.tagName === 'P' && !(sib.textContent ?? '').replace(/\u200b/g, '') && !sib.querySelector('img') && len) {
+            stop();
             sib.remove();
             sync(true);
             return;

@@ -1,9 +1,12 @@
 /* Power BI practice: Desktop (report, table, model and DAX query views), Power Query and the service. */
 
-.bi {
+.bi,
+.bi-ribbon {
   --bi: #8a6700;
   --bi-y: #f2c811;
   --bi-sel: #117865;
+}
+.bi {
   background: #eaeaea;
   outline: none;
 }

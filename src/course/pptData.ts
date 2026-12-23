@@ -359,8 +359,11 @@ export function checkCoach(ctx: PptCtx): CheckResult {
 export function checkPresent(ctx: PptCtx): CheckResult {
   const all = shows(ctx.log).filter((s) => s[0]?.action === 'start' && s[0].detail === 'beginning');
   if (!all.length) return fail('Start the show from the beginning: Slide Show › From Beginning.');
-  const best = all.find((s) => s.some((e) => e.action === 'end')) ?? all[all.length - 1];
-  const has = (a: string, d?: string) => best.some((e) => e.action === a && (d === undefined || e.detail === d));
+  const did = (s: (typeof all)[number], a: string, d?: string) => s.some((e) => e.action === a && (d === undefined || e.detail === d));
+  // Any one complete show will do; the message is about the latest one.
+  if (all.some((s) => did(s, 'next') && did(s, 'prev') && did(s, 'jump', '5') && did(s, 'black') && did(s, 'end'))) return ok;
+  const last = all[all.length - 1];
+  const has = (a: string, d?: string) => did(last, a, d);
   if (!has('next')) return fail('In the show, go forward with the Right arrow or Space.');
   if (!has('prev')) return fail('Go back one step with the Left arrow.');
   if (!has('jump', '5')) return fail('Jump to slide 5: type 5, then press Enter.');

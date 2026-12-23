@@ -108,12 +108,45 @@ export function offsetInBlock(block: HTMLElement, node: Node, off: number): numb
   return r.toString().length;
 }
 
+/** A drag from one cell to another selects the box of cells between them, as in Word, not the text in between. */
+export function cellBox(root: HTMLElement, r: Range): HTMLTableCellElement[] | null {
+  const cell = (n: Node) => (n instanceof Element ? n : n.parentElement)?.closest<HTMLTableCellElement>('td, th') ?? null;
+  const a = cell(r.startContainer);
+  const b = cell(r.endContainer);
+  const table = a?.closest('table');
+  if (!a || !b || a === b || !table || !root.contains(table) || b.closest('table') !== table) return null;
+  const rowOf = (c: HTMLTableCellElement) => (c.parentElement as HTMLTableRowElement).rowIndex;
+  const [c1, c2] = [a.cellIndex, b.cellIndex].sort((x, y) => x - y);
+  return [...table.querySelectorAll<HTMLTableCellElement>('td, th')].filter((c) => rowOf(c) >= rowOf(a) && rowOf(c) <= rowOf(b) && c.cellIndex >= c1 && c.cellIndex <= c2);
+}
+
+/** Shade the box of selected cells instead of the browser's text selection (where the browser can). */
+export function showCells(root: HTMLElement | null) {
+  if (!root || !('highlights' in CSS) || typeof Highlight === 'undefined') return;
+  const r = pageRange(root);
+  const cells = r && !r.collapsed ? cellBox(root, r) : null;
+  root.toggleAttribute('data-cells', !!cells);
+  if (!cells) return void CSS.highlights.delete('wd-cells');
+  CSS.highlights.set(
+    'wd-cells',
+    new Highlight(
+      ...cells.map((c) => {
+        const x = document.createRange();
+        x.selectNodeContents(c);
+        return x;
+      }),
+    ),
+  );
+}
+
 /** The paragraphs, headings, list items and cells the selection touches. */
 export function selectedBlocks(root: HTMLElement): HTMLElement[] {
   const r = pageRange(root);
   if (!r) return [];
   const first = blockOf(r.startContainer, root);
   if (r.collapsed) return first ? [first] : [];
+  const cells = cellBox(root, r);
+  if (cells) return cells;
   const out = [...root.querySelectorAll<HTMLElement>(BLOCKS)].filter((b) => isBlock(b) && r.intersectsNode(b));
   // A selection that ends at the very start of a block (triple-click does this) leaves that block out.
   return out.filter((b) => b === first || !b.contains(r.endContainer) || offsetInBlock(b, r.endContainer, r.endOffset) > 0 || b.contains(r.startContainer));

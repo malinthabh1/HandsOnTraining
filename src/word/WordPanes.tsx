@@ -170,7 +170,7 @@ function MentionInput({ value, onChange, onSubmit, placeholder, label, autoFocus
             e.preventDefault();
             onSubmit();
           }
-          if (e.key === 'Tab' && sugg.length) {
+          if ((e.key === 'Tab' || (e.key === 'Enter' && !e.ctrlKey && !e.metaKey && !e.shiftKey)) && sugg.length) {
             e.preventDefault();
             pick(sugg[0]);
           }
@@ -381,8 +381,8 @@ export function AccessPane({ issues, onClose, onPick }: { issues: string[]; onCl
                 <li key={i}>
                   <button type="button" className="wd-issue-word" onClick={() => onPick(it)}>
                     <b>{head}</b>
+                    {rest.length > 0 && <span>{rest.join(': ')}</span>}
                   </button>
-                  <span>{rest.join(': ')}</span>
                 </li>
               );
             })}

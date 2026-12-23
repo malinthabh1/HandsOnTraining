@@ -58,7 +58,7 @@ const a4: ModuleSi = {
       success: 'මිනිසුන් මුලින්ම සොයන අංක හතර.',
     },
     combo: {
-      title: 'Actual vs target combo chart',
+      title: 'Actual සහ target සසඳන combo chart එකක්',
       steps: ['**A7:C12** select කරන්න › **Insert › Column**.', 'Chart එක select කර ඇතිව: **Chart Design › Series Chart Type** › Show “Target” as a line.', 'පිළිතුර කියන title එකක් දී, **L02** සඳහන් කරන්න.'],
       hints: ['“L02 is the only line clearly below target” වැනි title එකක් පාඨකයාට දැකිය යුතු දේ කියයි.'],
       success: 'සැලැස්ම සහ output අතර පරතරය එක බැල්මකින් පෙනේ.',

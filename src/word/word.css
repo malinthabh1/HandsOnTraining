@@ -1012,7 +1012,12 @@
   text-align: left;
 }
 .wd-access .wd-issue-word {
+  width: 100%;
   color: #1d2520;
+}
+.wd-access .wd-issue-word b,
+.wd-access .wd-issue-word span {
+  display: block;
 }
 
 /* status bar */
@@ -1615,4 +1620,12 @@
 .wx-bare p,
 .wx-bare .fld {
   color: transparent;
+}
+
+/* A box of selected table cells */
+[data-cells] table ::selection {
+  background: transparent;
+}
+::highlight(wd-cells) {
+  background-color: #b7cdee;
 }

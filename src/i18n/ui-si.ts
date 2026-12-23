@@ -58,6 +58,7 @@ export const UI_SI: Record<string, string> = {
   'Practice works best on a computer with a keyboard and mouse.': 'පුහුණුව වඩාත් හොඳින් කළ හැක්කේ keyboard සහ mouse සහිත පරිගණකයකයි.',
   '‹ Hide notes': '‹ සටහන් සඟවන්න',
   'Show notes': 'සටහන් පෙන්වන්න',
+  'Press F6 to move between the practice, the tasks and the page header.': 'පුහුණුව, tasks සහ පිටුවේ ඉහළ තීරුව අතර මාරු වීමට F6 ඔබන්න.',
   'Practice tasks': 'පුහුණු tasks',
   'About {n} minutes. Pick a task to open its sheet.': 'මිනිත්තු {n} ක් පමණ. Task එකක් තෝරා එහි sheet එක විවෘත කරන්න.',
   'Module complete!': 'පාඩම සම්පූර්ණයි!',

@@ -14,7 +14,7 @@ const d2: ModuleSi = {
       tip: 'Menus හරහා සෙවීමට වඩා type කිරීම ඉක්මන්ය: ⊞, අකුරු කිහිපයක්, Enter.',
     },
     {
-      title: 'Windows: minimise, maximise, close',
+      title: 'Windows: minimise, maximise සහ close කිරීම',
       body: [
         'සෑම window එකකටම ඉහළ-දකුණේ buttons තුනක් ඇත: **–** minimise (taskbar එකේ සඟවන්න), **☐** maximise (තිරය පුරවන්න) සහ **×** close.',
         'Window එකක් ගෙනයාමට **title bar** එක drag කරන්න. Maximise හෝ restore කිරීමට title bar එක double-click කරන්න. ප්‍රමාණය වෙනස් කිරීමට දාරයක් හෝ කෙළවරක් drag කරන්න.',

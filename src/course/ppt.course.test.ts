@@ -212,6 +212,9 @@ describe('module 4', () => {
     expect(l.check('coach').pass).toBe(false);
     l.cmd('coach', '4');
     expect(l.check('coach').pass).toBe(true);
+    // A first show that was cut short must not block a later, complete one.
+    l.show(['start', 'beginning'], ['next'], ['end']);
+    expect(l.check('present').msg).toMatch(/Go back one step/);
     l.show(['start', 'beginning'], ['next'], ['prev'], ['jump', '5'], ['black']);
     expect(l.check('present').msg).toMatch(/Esc/);
     l.show(['start', 'beginning'], ['next'], ['prev'], ['jump', '5'], ['black'], ['end']);

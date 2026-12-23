@@ -57,7 +57,7 @@ const m5: ModuleSi = {
         '**Replace All** click කරන්න.',
       ],
       hints: ['Replace All මගින් සෑම cell එකක්ම එකවර නිවැරදි කරයි; වෙනස් කළ ගණන Excel ඔබට කියයි.', 'ඉන්පසු column B හි තිබිය යුත්තේ L01–L05 පමණයි.'],
-      success: 'Cells හයක් අතින් සංස්කරණය කරනවා වෙනුවට එක් පියවරක්, එයත් වැරදි නැතිව.',
+      success: 'Cells හතක් අතින් සංස්කරණය කරනවා වෙනුවට එක් පියවරක්, එයත් වැරදි නැතිව.',
     },
     styles: {
       title: 'Styles පිරිසිදු කරන්න: TRIM, UPPER, Paste Values',

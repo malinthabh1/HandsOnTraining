@@ -4,10 +4,11 @@ import { appOf, COURSES, courseOf, nextModule, numLabel } from '../course';
 import { makeCtx, type AnyModule, type Task } from '../course/types';
 import type { Workbook } from '../engine/types';
 import type { GridEvent } from '../grid/events';
+import { paneKeys } from './paneKeys';
 import { localize, msgIn } from '../i18n/course';
 import LangSwitch from '../i18n/LangSwitch';
 import { useLang, useT } from '../i18n/lang';
-import { clearWorkbook, loadWorkbook, saveWorkbook, taskKey, type Progress, type Resets, type TaskProgress } from '../progress';
+import { clearWorkbook, loadLog, loadWorkbook, saveLog, saveWorkbook, taskKey, type Progress, type Resets, type TaskProgress } from '../progress';
 import ResetNote from '../ui/ResetNote';
 import { Keys, Rich } from '../ui/Rich';
 import { makeWordCtx, type WordEvent } from '../word/ctx';
@@ -66,7 +67,7 @@ export default function ModulePage({ mod: modEn, progress, update, resets }: Pro
   const undoStack = useRef<Data[]>([]);
   const redoStack = useRef<Data[]>([]);
   const [, rerender] = useReducer((x: number) => x + 1, 0);
-  const [log, setLog] = useState<AnyEvent[]>([]);
+  const [log, setLog] = useState<AnyEvent[]>(() => loadLog<AnyEvent>(mod.id, mod.version));
   const tasks = mod.tasks as Task<unknown>[];
   const ctxOf = (d: Data, l: AnyEvent[], a: Record<string, number>): unknown =>
     isPc ? makePcCtx(d as PcState, l as PcEvent[], a) : isPa ? makePaCtx(d as PaApp, l as PaEvent[], a) : isPbi ? makePbiCtx(d as Pbix, l as PbiEvent[], a) : isPpt ? makePptCtx(d as Deck, l as PptEvent[], a) : isWord ? makeWordCtx(d as WordDoc, l as WordEvent[], a) : makeCtx(d as Workbook, l as GridEvent[], a);
@@ -74,7 +75,8 @@ export default function ModulePage({ mod: modEn, progress, update, resets }: Pro
   const [taskId, setTaskId] = useState(() => (tasks.find((t) => !isDone(t)) ?? tasks[0]).id);
   const [feedback, setFeedback] = useState<Feedback | null>(null);
   const [hintsShown, setHintsShown] = useState<Record<string, number>>({});
-  const [learnOpen, setLearnOpen] = useState(true);
+  // On a narrower screen the notes would cover or squeeze the practice, so they start closed.
+  const [learnOpen, setLearnOpen] = useState(() => window.innerWidth <= 820 || window.innerWidth > (isPc || isPbi || isPa ? 1500 : 1100));
   const [ribbonHost, setRibbonHost] = useState<HTMLDivElement | null>(null);
   const [answers, setAnswers] = useState<Record<string, number>>({});
 
@@ -84,11 +86,36 @@ export default function ModulePage({ mod: modEn, progress, update, resets }: Pro
   const nextEn = nextModule(mod);
   const next = nextEn && localize(nextEn, lang);
 
+  /** The save that is still waiting for its timer. */
+  const pending = useRef<(() => void) | null>(null);
+
   // Save the practice workbook so a refresh doesn't lose work.
   useEffect(() => {
-    const t = setTimeout(() => saveWorkbook(mod.id, mod.version, wb), 300);
+    const save = () => {
+      saveWorkbook(mod.id, mod.version, wb);
+      saveLog(mod.id, mod.version, log);
+      pending.current = null;
+    };
+    pending.current = save;
+    const t = setTimeout(save, 300);
     return () => clearTimeout(t);
-  }, [wb, mod.id, mod.version]);
+  }, [wb, log, mod.id, mod.version]);
+
+  // Leaving the module or closing the tab saves the last edit straight away.
+  useEffect(() => {
+    const flush = () => pending.current?.();
+    window.addEventListener('pagehide', flush);
+    return () => {
+      window.removeEventListener('pagehide', flush);
+      flush();
+    };
+  }, []);
+
+  useEffect(() => {
+    const h = (e: KeyboardEvent) => paneKeys(e, isPc || isPa);
+    window.addEventListener('keydown', h, true);
+    return () => window.removeEventListener('keydown', h, true);
+  }, [isPc, isPa]);
 
   // Live checking: tasks tick themselves off as soon as they're right.
   useEffect(() => {
@@ -192,6 +219,7 @@ export default function ModulePage({ mod: modEn, progress, update, resets }: Pro
 
   function resetProgress() {
     if (!confirm(t('Reset your progress in this module? Its ticked tasks and hint counts are cleared, and the practice starts again from the beginning.'))) return;
+    pending.current = null;
     resets.reset([mod.id]);
   }
 
@@ -226,7 +254,7 @@ export default function ModulePage({ mod: modEn, progress, update, resets }: Pro
       <div className={`mod-body ${learnOpen ? '' : 'learn-closed'}`}>
         <aside className="learn" aria-label={t('Learn')}>
           <button className="learn-toggle" onClick={() => setLearnOpen((o) => !o)} aria-expanded={learnOpen}>
-            {learnOpen ? t('‹ Hide notes') : <span aria-label={t('Show notes')}>›</span>}
+            {learnOpen ? t('‹ Hide notes') : t('Show notes')}
           </button>
           {learnOpen && (
             <div className="learn-scroll">
@@ -367,6 +395,7 @@ export default function ModulePage({ mod: modEn, progress, update, resets }: Pro
 
         <aside className="tasks" aria-label={t('Practice tasks')}>
           <h2>{t('Practice tasks')}</h2>
+          <p className="sr-only">{t('Press F6 to move between the practice, the tasks and the page header.')}</p>
           <p className="tasks-sub">{t(isDoc ? 'About {n} minutes. Tasks tick themselves off as you work.' : 'About {n} minutes. Pick a task to open its sheet.', { n: mod.minutes })}</p>
           <ResetNote resets={resets} text="Your progress in this module was reset." />
           {allDone && (

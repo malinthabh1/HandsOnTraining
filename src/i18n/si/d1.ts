@@ -42,7 +42,7 @@ const d1: ModuleSi = {
       },
     },
     {
-      title: 'Lock, restart, shut down',
+      title: 'Lock, restart සහ shut down කිරීම',
       body: [
         'ඔබේ මේසයෙන් ඉවත් වන විට, විනාඩියකට වුවද, **Lock** කරන්න ([[Win + L]]). ඔබේ apps විවෘතවම පවතී.',
         '**Restart** (Start › ⏻ › Restart) බොහෝ ගැටලු විසඳන අතර updates අවසන් කරයි. දවස අවසානයේ **Shut down** කරන්න.',
