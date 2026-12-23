@@ -44,17 +44,24 @@ import word3 from './word3';
 import word4 from './word4';
 import word5 from './word5';
 import word6 from './word6';
+import wi1 from './wi1';
+import wi2 from './wi2';
+import wi3 from './wi3';
+import wi4 from './wi4';
+import wi5 from './wi5';
+import wi6 from './wi6';
 
 export const BASICS: CourseModule[] = [module1, module2, module3, module4, module5, module6, module7];
 export const ADVANCED: CourseModule[] = [adv1, adv2, adv3, adv4, adv5, adv6];
 export const WORD: WordModule[] = [word1, word2, word3, word4, word5, word6];
+export const WORDI: WordModule[] = [wi1, wi2, wi3, wi4, wi5, wi6];
 export const PPT: PptModule[] = [ppt1, ppt2, ppt3, ppt4, ppt5, ppt6];
 export const PBI: PbiModule[] = [pbi1, pbi2, pbi3, pbi4, pbi5, pbi6, pbi7];
 export const PA: PaModule[] = [pa1, pa2, pa3, pa4, pa5, pa6, pa7];
 export const PC: PcModule[] = [pc1, pc2, pc3, pc4, pc5, pc6];
-export const COURSE: AnyModule[] = [...PC, ...BASICS, ...ADVANCED, ...WORD, ...PPT, ...PBI, ...PA];
+export const COURSE: AnyModule[] = [...PC, ...BASICS, ...ADVANCED, ...WORD, ...WORDI, ...PPT, ...PBI, ...PA];
 
-export type CourseId = 'pc' | 'basics' | 'advanced' | 'word' | 'ppt' | 'pbi' | 'pa';
+export type CourseId = 'pc' | 'basics' | 'advanced' | 'word' | 'wordi' | 'ppt' | 'pbi' | 'pa';
 
 /** The courses, each with its own page (#/basics, #/advanced, #/word) under the common home page. */
 /** The Office app a course practises: sets its colour and icon. */
@@ -99,6 +106,15 @@ export const COURSES: { id: CourseId; app: AppId; level: 'Beginner' | 'Intermedi
     modules: WORD,
   },
   {
+    id: 'wordi',
+    app: 'word',
+    level: 'Intermediate',
+    title: 'Word Intermediate',
+    blurb: 'Five modules and a final project: custom styles, long documents, fields and forms, mail merge, review and macros.',
+    mark: '§',
+    modules: WORDI,
+  },
+  {
     id: 'ppt',
     app: 'ppt',
     level: 'Beginner',
@@ -127,7 +143,7 @@ export const COURSES: { id: CourseId; app: AppId; level: 'Beginner' | 'Intermedi
   },
 ];
 
-export const courseOf = (m: AnyModule): CourseId => (m.course === 'advanced' ? 'advanced' : m.course === 'word' ? 'word' : m.course === 'ppt' ? 'ppt' : m.course === 'pbi' ? 'pbi' : m.course === 'pa' ? 'pa' : m.course === 'pc' ? 'pc' : 'basics');
+export const courseOf = (m: AnyModule): CourseId => m.course ?? 'basics';
 
 export const moduleById = (id: string) => COURSE.find((m) => m.id === id);
 
@@ -135,7 +151,17 @@ export const moduleById = (id: string) => COURSE.find((m) => m.id === id);
 export const nextModule = (m: AnyModule) => COURSE.find((x) => x.course === m.course && x.num === m.num + 1);
 
 /** UI label template for a module's number: "Module {n}" in Basics, "Advanced {n}" in Advanced, "Word {n}", "PowerPoint {n}". */
-export const numLabel = (m: AnyModule) => (m.course === 'advanced' ? 'Advanced {n}' : m.course === 'word' ? 'Word {n}' : m.course === 'ppt' ? 'PowerPoint {n}' : m.course === 'pbi' ? 'Power BI {n}' : m.course === 'pa' ? 'Power Apps {n}' : m.course === 'pc' ? 'Computer {n}' : 'Module {n}');
+const NUM_LABEL: Record<CourseId, string> = {
+  basics: 'Module {n}',
+  advanced: 'Advanced {n}',
+  word: 'Word {n}',
+  wordi: 'Word Intermediate {n}',
+  ppt: 'PowerPoint {n}',
+  pbi: 'Power BI {n}',
+  pa: 'Power Apps {n}',
+  pc: 'Computer {n}',
+};
+export const numLabel = (m: AnyModule) => NUM_LABEL[courseOf(m)];
 
 /** The app (Excel, Word, PowerPoint, Power BI or Power Apps) a module belongs to. */
-export const appOf = (m: AnyModule): AppId => (m.course === 'word' ? 'word' : m.course === 'ppt' ? 'ppt' : m.course === 'pbi' ? 'pbi' : m.course === 'pa' ? 'pa' : m.course === 'pc' ? 'pc' : 'excel');
+export const appOf = (m: AnyModule): AppId => m.app ?? 'excel';

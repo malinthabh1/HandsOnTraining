@@ -25,6 +25,12 @@ import w3 from './si/w3';
 import w4 from './si/w4';
 import w5 from './si/w5';
 import w6 from './si/w6';
+import wi1 from './si/wi1';
+import wi2 from './si/wi2';
+import wi3 from './si/wi3';
+import wi4 from './si/wi4';
+import wi5 from './si/wi5';
+import wi6 from './si/wi6';
 import p1 from './si/p1';
 import p2 from './si/p2';
 import p3 from './si/p3';
@@ -78,7 +84,7 @@ export interface ModuleSi {
   msgs?: Record<string, string>;
 }
 
-export const COURSE_SI: Record<string, ModuleSi> = { m1, m2, m3, m4, m5, m6, m7, a1, a2, a3, a4, a5, a6, w1, w2, w3, w4, w5, w6, p1, p2, p3, p4, p5, p6, b1, b2, b3, b4, b5, b6, b7, c1, c2, c3, c4, c5, c6, c7, d1, d2, d3, d4, d5, d6 };
+export const COURSE_SI: Record<string, ModuleSi> = { m1, m2, m3, m4, m5, m6, m7, a1, a2, a3, a4, a5, a6, w1, w2, w3, w4, w5, w6, wi1, wi2, wi3, wi4, wi5, wi6, p1, p2, p3, p4, p5, p6, b1, b2, b3, b4, b5, b6, b7, c1, c2, c3, c4, c5, c6, c7, d1, d2, d3, d4, d5, d6 };
 
 const each = <T>(en: T[], si: (T | undefined)[] | undefined): T[] => en.map((x, i) => si?.[i] ?? x);
 

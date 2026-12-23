@@ -92,13 +92,16 @@ export function PrintDialog({
   landscape,
   onClose,
   onDone,
+  options,
 }: {
   mode: 'print' | 'pdf';
+  /** Desktop app: the PDF's Options (bookmarks from headings) */
+  options?: boolean;
   pages: number;
   size: string;
   landscape: boolean;
   onClose: () => void;
-  onDone: (range: string, printer: string, copies: number) => void;
+  onDone: (range: string, printer: string, copies: number, bookmarks: boolean) => void;
 }) {
   const [printer, setPrinter] = useState(mode === 'pdf' ? 'Microsoft Print to PDF' : 'Office printer (Floor 2)');
   const [which, setWhich] = useState<'all' | 'custom'>('all');
@@ -106,6 +109,7 @@ export function PrintDialog({
   const [copies, setCopies] = useState('1');
   const [note, setNote] = useState<string | null>(null);
   const [done, setDone] = useState<string | null>(null);
+  const [marks, setMarks] = useState(false);
   const valid = (s: string) => {
     const parts = s.split(',').map((x) => x.trim()).filter(Boolean);
     return parts.length > 0 && parts.every((p) => /^(\d+)(\s*-\s*(\d+))?$/.test(p) && p.split('-').every((n) => Number(n) >= 1 && Number(n) <= pages));
@@ -119,7 +123,7 @@ export function PrintDialog({
       onSubmit={() => {
         if (which === 'custom' && !valid(range)) return setNote(`Type pages like 1-3 or 2 (this document has ${pages} page${pages === 1 ? '' : 's'}).`);
         const r = which === 'all' ? 'all' : range.replace(/\s+/g, '');
-        onDone(r, printer, Number(copies) || 1);
+        onDone(r, printer, Number(copies) || 1, marks);
         setNote(null);
         setDone(
           printer.includes('PDF')
@@ -152,6 +156,14 @@ export function PrintDialog({
           <span>
             {size}, {landscape ? 'Landscape' : 'Portrait'} <small>(from Layout)</small>
           </span>
+          {options && mode === 'pdf' && (
+            <>
+              <span>Options:</span>
+              <label className="wx-check">
+                <input type="checkbox" checked={marks} onChange={(e) => setMarks(e.target.checked)} /> Create bookmarks using: Headings
+              </label>
+            </>
+          )}
         </div>
         <div className="wd-preview" aria-hidden>
           {Array.from({ length: Math.min(pages, 4) }, (_, i) => (
@@ -257,7 +269,8 @@ export function PicturesDialog({ kind, onClose, onInsert }: { kind: 'stock' | 'i
   );
 }
 
-export function SaveAsDialog({ name, cloud, onClose, onSave, ext = '.docx', example = 'Line Output Report – Nov 2026' }: { name: string; cloud: boolean; onClose: () => void; onSave: (name: string, where: 'onedrive' | 'device') => void; ext?: string; example?: string }) {
+export function SaveAsDialog({ name, cloud, onClose, onSave, ext = '.docx', example = 'Line Output Report – Nov 2026', types, type }: { name: string; cloud: boolean; onClose: () => void; onSave: (name: string, where: 'onedrive' | 'device', type?: string) => void; ext?: string; example?: string; types?: [string, string][]; type?: string }) {
+  const [kind, setKind] = useState(type ?? types?.[0][0]);
   const [n, setN] = useState(name);
   const [where, setWhere] = useState<'onedrive' | 'device'>(cloud ? 'onedrive' : 'onedrive');
   const [note, setNote] = useState<string | null>(null);
@@ -267,10 +280,10 @@ export function SaveAsDialog({ name, cloud, onClose, onSave, ext = '.docx', exam
       onClose={onClose}
       okLabel="Save"
       onSubmit={() => {
-        const v = n.trim().replace(/\.(docx|pptx)$/i, '');
+        const v = n.trim().replace(/\.(docx|dotx|docm|pptx|potx)$/i, '');
         if (!v) return setNote('Give the file a name.');
         if (/[\\/:*?"<>|]/.test(v)) return setNote('File names can’t contain \\ / : * ? " < > |');
-        onSave(v, where);
+        onSave(v, where, kind);
         onClose();
       }}
     >
@@ -278,8 +291,20 @@ export function SaveAsDialog({ name, cloud, onClose, onSave, ext = '.docx', exam
         <label htmlFor="sa-name">File name:</label>
         <div className="wd-ext">
           <input id="sa-name" value={n} onChange={(e) => setN(e.target.value)} />
-          <span>{ext}</span>
+          <span>{kind ? `.${kind}` : ext}</span>
         </div>
+        {types && (
+          <>
+            <label htmlFor="sa-type">Save as type:</label>
+            <select id="sa-type" value={kind} onChange={(e) => setKind(e.target.value)}>
+              {types.map(([k, l]) => (
+                <option key={k} value={k}>
+                  {l}
+                </option>
+              ))}
+            </select>
+          </>
+        )}
         <span>Save to:</span>
         <div className="wd-where">
           <label>
@@ -343,7 +368,7 @@ export function VersionsDialog({ cloud, onClose }: { cloud: boolean; onClose: ()
 export type BackstagePage = 'home' | 'saveas' | 'rename' | 'export' | 'print' | 'share' | 'info';
 
 /** File: the backstage view. */
-export function Backstage({ name, cloud, onClose, run }: { name: string; cloud: boolean; onClose: () => void; run: (cmd: string, arg?: string) => void }) {
+export function Backstage({ name, cloud, desktop, onClose, run }: { name: string; cloud: boolean; desktop?: boolean; onClose: () => void; run: (cmd: string, arg?: string) => void }) {
   const item = (label: string, cmd: string, arg?: string, sub?: string) => (
     <button
       type="button"
@@ -376,8 +401,21 @@ export function Backstage({ name, cloud, onClose, run }: { name: string; cloud: 
           {item('Print', 'print', undefined, 'Ctrl + P')}
           {item('Share', 'share', undefined, 'Specific people, Can edit or Can view')}
           {item('Version History', 'versions', undefined, 'View or restore earlier versions')}
-          {item('Open in Desktop App', 'later', 'Open in Desktop App|Word for the web', 'Same file, same place')}
+          {!desktop && item('Open in Desktop App', 'later', 'Open in Desktop App|Word for the web', 'Same file, same place')}
         </div>
+        {desktop && (
+          <>
+            <h3>Info</h3>
+            <div className="wd-bs-grid">
+              {item('Inspect Document', 'inspectDoc', undefined, 'Find comments, tracked changes and personal information')}
+              {item('Encrypt with Password', 'dlg', 'encrypt', 'Nobody opens it without the password')}
+              {item('Restrict Editing', 'pane', 'protect', 'Allow only comments, tracked changes or forms')}
+              {item('Mark as Final', 'final', undefined, 'Discourages editing; not real protection')}
+              {item('Sensitivity: Internal', 'label', 'Internal', 'Label the file for people in the company')}
+              {item('Sensitivity: Confidential', 'label', 'Confidential', 'Label the file for a few people only')}
+            </div>
+          </>
+        )}
       </div>
     </div>
   );

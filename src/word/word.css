@@ -1313,3 +1313,306 @@
 .wd-hf:focus-visible {
   outline: none;
 }
+
+/* ------------------------------------------------- desktop app (intermediate) */
+
+.wd-page hr.sb::after {
+  content: attr(data-l);
+  color: #185abd;
+}
+.wd-page hr.sb[data-sb='next'],
+.wd-page hr.sb[data-sb='cont'] {
+  border-top: 3px double #185abd;
+}
+.wd-page.num {
+  counter-reset: h1;
+}
+.wd-page.num h2 {
+  counter-increment: h1;
+  counter-reset: h2;
+}
+.wd-page.num h2::before {
+  content: counter(h1) '\2003';
+}
+.wd-page.num h3 {
+  counter-increment: h2;
+}
+.wd-page.num h3::before {
+  content: counter(h1) '.' counter(h2) '\2003';
+}
+.wd-page .fld {
+  border-radius: 2px;
+  cursor: default;
+}
+.wd-page .fld:hover,
+.wd-page .fld.code {
+  background: #e3e3e3;
+}
+.wd-page .fld.code {
+  font-family: Consolas, 'Courier New', monospace;
+  font-size: 9pt;
+  color: #333;
+}
+.wd-page .f-fn {
+  vertical-align: super;
+  font-size: 0.7em;
+  color: #185abd;
+}
+.wd-page .f-merge,
+.wd-page .f-if {
+  background: #eef3fb;
+}
+.wd-page .f-cc {
+  border: 1px solid #a9bfe3;
+  padding: 0 4px;
+  cursor: pointer;
+}
+.wd-page .f-cc.ph {
+  color: #6b6b6b;
+}
+.wd-page.form .f-cc {
+  background: #fff8dc;
+}
+.wd-page.mk-none del,
+.wd-page.mk-simple del {
+  display: none;
+}
+.wd-page.mk-none ins,
+.wd-page.mk-simple ins {
+  color: inherit;
+  text-decoration: none;
+}
+.wd-page.mk-simple *:has(> ins, > del) {
+  box-shadow: -8px 0 0 -5px #c0392b;
+}
+.wd-page .toc-n {
+  min-width: 1.8em;
+}
+.wd-page table[data-fit] {
+  width: 100%;
+}
+.wd-page .pic-p.pos-center {
+  text-align: center;
+  float: none;
+}
+.wd-page .pic-p.pos-right {
+  text-align: right;
+}
+.wd-page .pic-p.pos-left {
+  text-align: left;
+}
+.wx-notes {
+  border-top: 1px solid #999;
+  font-size: 9pt;
+  padding: 6px 0 6px 18px;
+}
+.wx-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  padding: 5px 14px;
+  font: 12px 'Segoe UI', sans-serif;
+  background: #fff4ce;
+  color: #333;
+  border-bottom: 1px solid #e6d9a8;
+}
+.wx-bar .rec {
+  color: #b3261e;
+  font-weight: 600;
+}
+.wx-bar button {
+  font: inherit;
+  border: 1px solid #999;
+  background: #fff;
+  color: #222;
+  border-radius: 3px;
+  padding: 2px 10px;
+  cursor: pointer;
+}
+.wx-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.wx-row input {
+  flex: 1;
+  min-width: 120px;
+}
+.wx-tog {
+  width: 28px;
+  height: 28px;
+  border: 1px solid #bbb;
+  background: #fff;
+  color: #222;
+  border-radius: 3px;
+  cursor: pointer;
+}
+.wx-tog.on {
+  background: #cfe0f7;
+  border-color: #185abd;
+}
+.wx-check {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.wx-sample {
+  margin-top: 10px;
+  padding: 10px;
+  border: 1px solid #ddd;
+  background: #fff;
+  overflow: hidden;
+  white-space: nowrap;
+}
+.wx-cap {
+  white-space: nowrap;
+}
+.wx-one {
+  display: grid;
+  gap: 6px;
+}
+.wx-list {
+  border: 1px solid #ccc;
+  background: #fff;
+  max-height: 180px;
+  overflow: auto;
+}
+.wx-list button {
+  display: block;
+  width: 100%;
+  text-align: left;
+  border: 0;
+  background: none;
+  color: #222;
+  padding: 6px 10px;
+  font: inherit;
+  cursor: pointer;
+}
+.wx-list button.on {
+  background: #cfe0f7;
+}
+.wx-list p {
+  padding: 8px 10px;
+  margin: 0;
+  color: #555;
+}
+.wx-scroll {
+  overflow-x: auto;
+}
+.wx-table {
+  border-collapse: collapse;
+  font-size: 12px;
+  width: 100%;
+}
+.wx-table th,
+.wx-table td {
+  border: 1px solid #d5d5d5;
+  padding: 4px 8px;
+  text-align: left;
+}
+.wx-paper {
+  background: #fff;
+  color: #000;
+  border: 1px solid #ccc;
+  padding: 20px 26px !important;
+  margin-top: 10px;
+  max-height: 46vh;
+  min-height: 160px;
+  overflow: auto;
+  font-family: Calibri, Carlito, sans-serif;
+  white-space: pre-wrap;
+}
+.wx-paper p {
+  margin: 0 0 6pt;
+}
+.wx-code {
+  background: #f6f6f6;
+  color: #222;
+  border: 1px solid #ddd;
+  padding: 10px;
+  max-height: 220px;
+  overflow: auto;
+  font: 12px/1.45 Consolas, 'Courier New', monospace;
+}
+.wx-inspect {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+.wx-inspect li {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 0;
+  border-bottom: 1px solid #e5e5e5;
+}
+.wx-inspect small {
+  display: block;
+  color: #555;
+}
+.wx-inspect .bad b {
+  color: #b3261e;
+}
+.wx-protect {
+  display: grid;
+  gap: 10px;
+  padding: 12px;
+  font-size: 13px;
+}
+.wx-styles {
+  list-style: none;
+  margin: 0;
+  padding: 6px;
+}
+.wx-styles li {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  border-radius: 3px;
+}
+.wx-styles li.on {
+  background: #cfe0f7;
+}
+.wx-style {
+  flex: 1;
+  min-width: 0;
+  text-align: left;
+  border: 0;
+  background: none;
+  font-size: 14px;
+  padding: 6px;
+  cursor: pointer;
+}
+.wx-mini {
+  border: 1px solid #ccc;
+  background: #fff;
+  color: #333;
+  font-size: 11px;
+  border-radius: 3px;
+  padding: 2px 6px;
+  cursor: pointer;
+}
+.wx-new {
+  margin: 6px;
+}
+.wx-fmt {
+  display: block;
+  color: #555;
+}
+.wx-rec {
+  align-self: center;
+  font-size: 12px;
+  color: #444;
+  padding: 0 8px;
+  white-space: nowrap;
+}
+.wd-bs-main h3 {
+  margin: 22px 0 8px;
+}
+.wx-bare p,
+.wx-bare .fld {
+  color: transparent;
+}

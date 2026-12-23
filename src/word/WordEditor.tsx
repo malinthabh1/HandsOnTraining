@@ -5,11 +5,14 @@
  * contents, accept all…) change the model and the page is drawn again from it.
  */
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { createPortal } from 'react-dom';
+import { createPortal, flushSync } from 'react-dom';
 import { PauseRegular, PlayRegular, StopRegular } from '@fluentui/react-icons';
 import { msgIn } from '../i18n/course';
 import { useLang } from '../i18n/lang';
 import type { WordEvent } from './ctx';
+import { ctlOf, fieldCode, hfField, hfOwner, ifParts, ifValue, mergeRows, mergeValue, mergeCode, placeholder, setSection, replaceSmart, sectionAt, styleCss, styleDef, styleNames, tocEntries, type SmartOpts } from './plus';
+import { plusRun, type PlusApi } from './plusRun';
+import { PlusDialog, ProtectPane, SmartReplace, StylesPane } from './WordPlus';
 import {
   anchorComment,
   applyInline,
@@ -44,19 +47,22 @@ import { blocksFrom, blocksHtml, runsFrom, runsHtml, TAG } from './html';
 import {
   accessibilityIssues,
   allText,
-  buildToc,
   headings,
   moveSection,
+  headingNumbers,
+  pageLabels,
   pageLayout,
   paras,
   replaceAll,
   revisions,
+  sections,
   settleRevisions,
   spellingIssues,
   textOf,
   wordCount,
   type Align,
   type Block,
+  type Macro,
   type PicBlock,
   type Run,
   type Style,
@@ -90,16 +96,24 @@ type Dialog =
   | { k: 'saveAs' }
   | { k: 'rename' }
   | { k: 'versions' }
-  | { k: 'file' };
+  | { k: 'file' }
+  /** A desktop-app dialog (WordPlus) */
+  | { k: 'plus'; name: string; arg?: string };
 
-type Pane = null | 'comments' | 'editor' | 'access';
+type Pane = null | 'comments' | 'editor' | 'access' | 'styles' | 'protect';
+
+/** Commands F4 repeats and a macro records. */
+const REPEAT = new Set(['bold', 'italic', 'underline', 'font', 'size', 'color', 'highlight', 'grow', 'shrink', 'case', 'clearText', 'clearAll', 'style', 'list', 'indent', 'outdent', 'align', 'after', 'line', 'tRow', 'tCol', 'pageBreak']);
+const RECORD = new Set([...REPEAT, 'selectAll', 'updateFields', 'tocUpdate']);
+/** Commands that stay available when the document is protected or marked as final. */
+const OPEN = new Set(['noop', 'tab', 'search', 'later', 'file', 'pane', 'nav', 'find', 'zoom', 'marks', 'print', 'pdf', 'share', 'wordCount', 'versions', 'selectAll', 'readAloud', 'commentNav', 'stopProtect', 'final', 'codes', 'undo', 'redo', 'markup', 'markupBy', 'saveAs', 'rename', 'inspectDoc', 'label', 'macroStop']);
 
 const PAGE_W = { A4: 794, Letter: 816 };
 const PAGE_H = { A4: 1123, Letter: 1056 };
 const MARGIN = { normal: [96, 96], narrow: [48, 48], wide: [96, 192] } as const;
 const STYLE_FOR_TAG: Record<string, Style> = { P: 'Normal', H1: 'Title', H2: 'Heading 1', H3: 'Heading 2' };
 
-const hfHtml = (runs: Run[], fields: { page: number; pages: number }) => `<p>${runsHtml(runs, fields) || '<br>'}</p>`;
+const hfHtml = (runs: Run[], fields: { page: number | string; pages: number }) => `<p>${runsHtml(runs, fields) || '<br>'}</p>`;
 
 export default function WordEditor({ doc, onChange, onEvent, onUndo, onRedo, canUndo, canRedo, ribbonHost, title }: Props) {
   const lang = useLang();
@@ -132,6 +146,8 @@ export default function WordEditor({ doc, onChange, onEvent, onUndo, onRedo, can
   const [hfEdit, setHfEdit] = useState<null | 'header' | 'footer'>(null);
   const [pic, setPic] = useState<number | null>(null);
   const [picBox, setPicBox] = useState<{ x: number; y: number; w: number; h: number } | null>(null);
+  /** Ctrl + Alt + C keeps a look here for Ctrl + Alt + V. */
+  const copiedLook = useRef<Record<string, string | null> | null>(null);
   const [painter, setPainter] = useState<{ look: Record<string, string | null>; sticky: boolean } | null>(null);
   const [reading, setReading] = useState<null | 'play' | 'pause'>(null);
   const [ignored, setIgnored] = useState<Set<string>>(new Set());
@@ -150,8 +166,23 @@ export default function WordEditor({ doc, onChange, onEvent, onUndo, onRedo, can
     line: 1.15,
     table: null as WState['table'],
     blockIdx: 0,
+    cs: null as string | null,
   });
   const [, bump] = useState(0);
+  /* Desktop-app state: field codes shown, the merge record previewed, markup view, macro recording. */
+  const [codes, setCodes] = useState(false);
+  const [preview, setPreview] = useState<number | null>(null);
+  const [markup, setMarkup] = useState<'all' | 'simple' | 'none'>('all');
+  const [hideBy, setHideBy] = useState<string[]>([]);
+  const [rec, setRec] = useState<Macro | null>(null);
+  const recRef = useRef(rec);
+  recRef.current = rec;
+  const lastCmd = useRef<[string, string | undefined] | null>(null);
+  const activeCc = useRef(-1);
+  const fldEl = useRef<HTMLElement | null>(null);
+  const [fldMenu, setFldMenu] = useState<{ x: number; y: number; el: HTMLElement } | null>(null);
+  /** The section whose header and footer the page shows. */
+  const hfShown = useRef(0);
 
   const z = zoom === 'fit' ? fitZoom : zoom;
   const log = onEvent;
@@ -165,12 +196,27 @@ export default function WordEditor({ doc, onChange, onEvent, onUndo, onRedo, can
 
   /* ------------------------------------------------------------ model ⇄ page */
 
-  const fields = useMemo(() => ({ page: 1, pages: pageLayout(doc).pages }), [doc]);
+  const secs = useMemo(() => sections(doc), [doc]);
+  const secIdx = Math.min(sectionAt(doc, sel.blockIdx), secs.length - 1);
+  const owner = hfOwner(doc, secIdx);
+  const hRuns = secs[owner].p.header;
+  const fRuns = secs[owner].p.footer;
+  const fields = useMemo(() => {
+    const l = pageLayout(doc);
+    if (!doc.desktop) return { page: 1 as number | string, pages: l.pages };
+    const labels = pageLabels(doc);
+    return { page: labels[Math.min(sel.blockIdx, labels.length - 1)] ?? 1, pages: l.pages };
+  }, [doc, sel.blockIdx]);
+
+  /** The parts the caret may be in: the page, and the header or footer while it is open. */
+  const hfOpen = useRef<null | 'header' | 'footer'>(null);
+  hfOpen.current = hfEdit;
+  const editable = () => [pageRef.current, hfOpen.current === 'header' ? hdrRef.current : null, hfOpen.current === 'footer' ? ftrRef.current : null].filter((el): el is HTMLDivElement => !!el);
 
   const activeRoot = (): HTMLElement | null => {
     const s = window.getSelection();
     const n = s?.rangeCount ? s.getRangeAt(0).startContainer : null;
-    for (const el of [pageRef.current, hdrRef.current, ftrRef.current]) if (el && n && el.contains(n)) return el;
+    for (const el of editable()) if (n && el.contains(n)) return el;
     return null;
   };
 
@@ -179,9 +225,21 @@ export default function WordEditor({ doc, onChange, onEvent, onUndo, onRedo, can
     (force = false, extra: Partial<WordDoc> = {}, keepDom = true) => {
       const page = pageRef.current;
       if (!page) return docRef.current;
-      const blocks = blocksFrom(page);
       const hp = hdrRef.current?.querySelector('p');
       const fp = ftrRef.current?.querySelector('p');
+      // A section break holds its section's header and footer: write them back there.
+      const brk = page.querySelectorAll<HTMLElement>('hr[data-sb="next"],hr[data-sb="cont"]')[hfShown.current];
+      if (brk) {
+        brk.dataset.sec = JSON.stringify({ ...JSON.parse(brk.dataset.sec ?? '{}'), ...(hp ? { header: runsFrom(hp) } : {}), ...(fp ? { footer: runsFrom(fp) } : {}) });
+        const kept: WordDoc = { ...docRef.current, blocks: blocksFrom(page), ...extra };
+        if (keepDom) lastOut.current = kept;
+        docRef.current = kept;
+        const undo = force || Date.now() - lastPush.current > 1200;
+        if (undo) lastPush.current = Date.now();
+        onChange(kept, undo);
+        return kept;
+      }
+      const blocks = blocksFrom(page);
       const next: WordDoc = { ...docRef.current, blocks, header: hp ? runsFrom(hp) : docRef.current.header, footer: fp ? runsFrom(fp) : docRef.current.footer, ...extra };
       if (keepDom) lastOut.current = next;
       const now = Date.now();
@@ -226,14 +284,44 @@ export default function WordEditor({ doc, onChange, onEvent, onUndo, onRedo, can
   }, []);
 
   // Header and footer: drawn when not being edited.
-  const hfDrawn = useRef<{ h?: Run[]; f?: Run[]; pages?: number }>({});
+  const hfDrawn = useRef<{ h?: Run[]; f?: Run[]; pages?: string }>({});
   useLayoutEffect(() => {
     const h = hdrRef.current;
     const f = ftrRef.current;
-    if (h && hfEdit !== 'header' && (hfDrawn.current.h !== doc.header || hfDrawn.current.pages !== fields.pages)) h.innerHTML = hfHtml(doc.header, fields);
-    if (f && hfEdit !== 'footer' && (hfDrawn.current.f !== doc.footer || hfDrawn.current.pages !== fields.pages)) f.innerHTML = hfHtml(doc.footer, fields);
-    hfDrawn.current = { h: doc.header, f: doc.footer, pages: fields.pages };
-  }, [doc.header, doc.footer, fields, hfEdit]);
+    const key = `${fields.page}/${fields.pages}/${secIdx}/${doc.name}`;
+    const live = (rs: Run[]) => (doc.desktop ? rs.map((r) => hfField(doc, r, new Date(), secIdx)) : rs);
+    if (h && hfEdit !== 'header' && (hfDrawn.current.h !== hRuns || hfDrawn.current.pages !== key)) h.innerHTML = hfHtml(live(hRuns), fields);
+    if (f && hfEdit !== 'footer' && (hfDrawn.current.f !== fRuns || hfDrawn.current.pages !== key)) f.innerHTML = hfHtml(live(fRuns), fields);
+    hfDrawn.current = { h: hRuns, f: fRuns, pages: key };
+    hfShown.current = owner;
+  }, [hRuns, fRuns, fields, hfEdit, owner, secIdx, doc]);
+
+  // Show each field's result, its code (Alt + F9) or the previewed recipient's data.
+  useLayoutEffect(() => {
+    if (!doc.desktop) return;
+    const row = preview === null ? undefined : mergeRows(doc)[preview];
+    let notes = 0;
+    [pageRef.current, hdrRef.current, ftrRef.current].forEach((root) =>
+      root?.querySelectorAll<HTMLElement>('.fld').forEach((el) => {
+        const r = { t: el.dataset.val ?? '', field: el.dataset.field as Run['field'], arg: el.dataset.arg };
+        let t = r.t;
+        if (r.field === 'fn') t = String(++notes);
+        else if (r.field === 'cc') {
+          const c = ctlOf(r);
+          t = r.t || placeholder(c);
+          el.classList.toggle('ph', !r.t);
+          el.title = c.title || 'Content control';
+        } else if (codes) t = `{ ${fieldCode(r)} }`;
+        else if (r.field === 'merge') t = row ? mergeValue(row, r.arg ?? '') : `«${mergeCode(r.arg ?? '').name}»`;
+        else if (r.field === 'if') t = row ? ifValue(row, r.arg ?? '') : `«If: ${ifParts(r.arg ?? '').rule?.a ?? ''} / ${ifParts(r.arg ?? '').rule?.b ?? ''}»`;
+        else if (r.field === 'page') t = String(fields.page);
+        else if (r.field === 'pages') t = String(fields.pages);
+        else if (root !== pageRef.current || !t) t = hfField(doc, r, new Date(), secIdx).t || t;
+        el.classList.toggle('code', codes && r.field !== 'cc' && r.field !== 'fn');
+        if (el.textContent !== t) el.textContent = t;
+      }),
+    );
+  }); // every render: cheap, and it only touches fields that changed
 
   /* --------------------------------------------------------------- selection */
 
@@ -251,15 +339,16 @@ export default function WordEditor({ doc, onChange, onEvent, onUndo, onRedo, can
     const li = closestEl(r.startContainer, 'li', root);
     const bcs = block ? getComputedStyle(block) : null;
     const top = topBlock(r.startContainer, page);
-    let blockIdx = 0;
+    let blockIdx = root === page ? 0 : -1;
     if (top && root === page) {
       for (const c of page.children) {
         if (c === top) break;
         blockIdx += /^(UL|OL)$/.test(c.tagName) ? c.querySelectorAll('li').length : 1;
       }
+      if (li && top.contains(li)) blockIdx += Array.prototype.indexOf.call(top.querySelectorAll('li'), li);
     }
     const ta = (block?.style.textAlign || bcs?.textAlign || 'left') as string;
-    setSel({
+    setSel((was) => ({
       bold: document.queryCommandState('bold'),
       italic: document.queryCommandState('italic'),
       underline: document.queryCommandState('underline'),
@@ -273,8 +362,9 @@ export default function WordEditor({ doc, onChange, onEvent, onUndo, onRedo, can
       table: tableEl
         ? { header: tableEl.classList.contains('hdr'), banded: tableEl.classList.contains('band'), tstyle: tableEl.classList.contains('t-plain') ? 'plain' : tableEl.classList.contains('t-accent') ? 'accent' : 'grid', repeat: !!tableEl.dataset.repeat }
         : null,
-      blockIdx,
-    });
+      blockIdx: blockIdx < 0 ? was.blockIdx : blockIdx,
+      cs: block?.dataset.cs ?? null,
+    }));
   }, []);
 
   useEffect(() => {
@@ -290,7 +380,7 @@ export default function WordEditor({ doc, onChange, onEvent, onUndo, onRedo, can
     const r = savedRange.current;
     const page = pageRef.current;
     if (!page) return null;
-    const host = r ? [page, hdrRef.current, ftrRef.current].find((el) => el && el.contains(r.startContainer)) : null;
+    const host = r ? editable().find((el) => el.contains(r.startContainer)) : null;
     if (r && host && document.contains(r.startContainer)) {
       host.focus({ preventScroll: true });
       const s = window.getSelection()!;
@@ -301,6 +391,16 @@ export default function WordEditor({ doc, onChange, onEvent, onUndo, onRedo, can
     page.focus({ preventScroll: true });
     return pageRef.current;
   };
+
+  /** After a dialog closes, the keyboard goes back to where the caret was. */
+  const refocus = () =>
+    setTimeout(() => {
+      if (document.querySelector('[role=dialog]')) return;
+      const r = savedRange.current;
+      const host = editable().find((el) => r && el.contains(r.startContainer)) ?? pageRef.current;
+      host?.focus({ preventScroll: true });
+      if (r && host?.contains(r.startContainer)) selectRange(r);
+    });
 
   /* -------------------------------------------------------- decorations */
 
@@ -330,7 +430,7 @@ export default function WordEditor({ doc, onChange, onEvent, onUndo, onRedo, can
   useEffect(() => () => ['wd-find', 'wd-spell', 'wd-space'].forEach((n) => paint(n, [])), []);
 
   // Fit the page to the window width.
-  const pageW = doc.page.landscape ? PAGE_H[doc.page.size] : PAGE_W[doc.page.size];
+  const pageW = (doc.desktop ? secs[secIdx].p.landscape : doc.page.landscape) ? PAGE_H[doc.page.size] : PAGE_W[doc.page.size];
   useEffect(() => {
     const el = canvasRef.current;
     if (!el) return;
@@ -431,7 +531,7 @@ export default function WordEditor({ doc, onChange, onEvent, onUndo, onRedo, can
 
   /* ------------------------------------------------------------ commands */
 
-  const setStyle = (style: Style) => {
+  const setStyle = (style: string) => {
     const root = restore();
     if (!root || root !== pageRef.current) return;
     const blocks = selectedBlocks(root).filter((b) => b.tagName !== 'TD');
@@ -441,11 +541,14 @@ export default function WordEditor({ doc, onChange, onEvent, onUndo, onRedo, can
       // A list item becomes its own paragraph again.
       if (b0.tagName === 'LI' && b0.parentElement?.parentElement !== root) return;
       const b = b0.tagName === 'LI' ? unlistItem(b0) : b0;
-      const tag = TAG[style].toUpperCase();
-      if (b.tagName === tag) return;
+      const own = style in TAG;
+      const tag = own ? TAG[style as Style].toUpperCase() : 'P';
+      const mark = (el: HTMLElement) => (own ? delete el.dataset.cs : (el.dataset.cs = style));
+      if (b.tagName === tag) return void mark(b);
       const n = document.createElement(tag);
       n.innerHTML = b.innerHTML;
       if (b.getAttribute('style')) n.setAttribute('style', b.getAttribute('style')!);
+      mark(n);
       // Heading styles bring their own look: drop hand-made bold.
       if (style !== 'Normal') n.querySelectorAll('b,strong').forEach((x) => x.replaceWith(...x.childNodes));
       // Like Word: font and size set by hand on the whole paragraph give way to the new style.
@@ -564,15 +667,14 @@ export default function WordEditor({ doc, onChange, onEvent, onUndo, onRedo, can
       if (!quiet) say('There is no table of contents yet. References > Table of Contents inserts one.');
       return;
     }
-    const entries = buildToc(base);
-    commit({ ...base, blocks: base.blocks.map((b): Block => (b.k === 'toc' ? { k: 'toc', entries } : b)) });
+    commit({ ...base, blocks: base.blocks.map((b): Block => (b.k === 'toc' ? { ...b, entries: tocEntries(base, b) } : b)) });
     if (!quiet) {
       cmd('tocUpdate');
       say('Table of contents updated.');
     }
   };
 
-  const findNext = (what: string, o: { matchCase?: boolean; wholeWord?: boolean }): Match | null => {
+  const findNext = (what: string, o: { matchCase?: boolean; wholeWord?: boolean; wild?: boolean }): Match | null => {
     const page = pageRef.current!;
     const all = findAll(page, what, o);
     if (!all.length) return null;
@@ -604,7 +706,160 @@ export default function WordEditor({ doc, onChange, onEvent, onUndo, onRedo, can
     setReading('play');
   };
 
+  /* ------------------------------------------------------ desktop-app commands */
+
+  /** Model index of the block a node is in. */
+  const indexOf = (n: Node): number => {
+    const page = pageRef.current!;
+    const top = n === page ? page.lastElementChild : topBlock(n, page);
+    let i = 0;
+    for (const c of page.children) {
+      if (c === top) break;
+      i += /^(UL|OL)$/.test(c.tagName) ? c.querySelectorAll('li').length : 1;
+    }
+    const li = closestEl(n, 'li', page);
+    if (li && top?.contains(li)) i += Array.prototype.indexOf.call(top.querySelectorAll('li'), li);
+    return i;
+  };
+
+  const api: PlusApi = {
+    doc: () => docRef.current,
+    commit: (d, undoable = true) => flushSync(() => commit(d, undoable)),
+    cmd,
+    say,
+    open: (name, arg) => {
+      if (name === '__toc') return run('tocInsert', arg);
+      setDialog({ k: 'plus', name, arg });
+    },
+    range: () => {
+      const page = pageRef.current!;
+      const r = savedRange.current;
+      const last = docRef.current.blocks.length - 1;
+      if (!r || !page.contains(r.startContainer)) return { from: Math.min(sel.blockIdx, last), to: Math.min(sel.blockIdx, last), collapsed: true };
+      const from = Math.min(indexOf(r.startContainer === page ? (page.children[r.startOffset] ?? page) : r.startContainer), last);
+      let end: Node = r.endContainer === page ? (page.children[Math.max(0, r.endOffset - 1)] ?? page) : r.endContainer;
+      // A selection that ends at the very start of a paragraph doesn't include it.
+      const eb = blockOf(end, page);
+      if (!r.collapsed && eb && r.endContainer !== page && offsetInBlock(eb, r.endContainer, r.endOffset) === 0 && !eb.contains(r.startContainer)) end = topBlock(end, page)?.previousSibling ?? end;
+      return { from, to: Math.max(from, Math.min(indexOf(end), last)), collapsed: r.collapsed };
+    },
+    insertRun: (r) => {
+      const root = restore();
+      const s = window.getSelection();
+      if (!root || !s?.rangeCount) return;
+      const at = s.getRangeAt(0);
+      at.deleteContents();
+      const inFld = closestEl(at.startContainer, '.fld', root);
+      if (inFld) at.setStartAfter(inFld);
+      at.collapse(true);
+      const box = document.createElement('div');
+      box.innerHTML = runsHtml([r], fields);
+      const el = box.firstElementChild!;
+      const after = document.createTextNode('\u200b');
+      at.insertNode(after);
+      at.insertNode(el);
+      const nr = document.createRange();
+      nr.setStart(after, 1);
+      nr.collapse(true);
+      selectRange(nr);
+      savedRange.current = nr.cloneRange();
+      sync(true);
+    },
+    inHf: () => !!hfEdit,
+    toggleCodes: () => setCodes((c) => !c),
+    codes: () => codes,
+  };
+
+  const runMacro = (m: Macro) => {
+    cmd('macroRun', m.name);
+    m.steps.forEach((s) => {
+      if (s.name === 'replaceAll') {
+        const o = JSON.parse(s.arg ?? '{}') as SmartOpts & { what: string; with: string };
+        const r = replaceSmart(docRef.current, o.what, o.with, o);
+        if (r.count) api.commit(r.doc);
+      } else run(s.name, s.arg);
+    });
+    say(`${m.name} ran: ${m.steps.length} step${m.steps.length === 1 ? '' : 's'}.`);
+  };
+
   const run = (name: string, arg?: string): void => {
+    const d = docRef.current;
+    if (d.desktop) {
+      const shut = d.protect ? (d.protect === 'tracked' ? name === 'track' || name === 'accept' || name === 'reject' : !(OPEN.has(name) || (d.protect === 'comments' && (name === 'comment' || name === 'commentDelete')))) : !!d.final && !OPEN.has(name);
+      if (shut) return say(d.protect ? 'This document is protected, so that isn’t allowed here. Review > Restrict Editing > Stop Protection.' : 'This document is marked as final. Choose Edit Anyway to change it.');
+      if (recRef.current && RECORD.has(name)) {
+        const m = { ...recRef.current, steps: [...recRef.current.steps, { name, ...(arg ? { arg } : {}) }] };
+        recRef.current = m;
+        setRec(m);
+      }
+      if (REPEAT.has(name)) lastCmd.current = [name, arg];
+      switch (name) {
+        case 'repeat':
+          if (!lastCmd.current) return say('There is nothing to repeat yet.');
+          cmd('repeat', lastCmd.current[0]);
+          return run(...lastCmd.current);
+        case 'macroStop': {
+          const m = recRef.current;
+          if (!m) return;
+          setRec(null);
+          recRef.current = null;
+          commit({ ...d, macros: [...(d.macros ?? []), m] });
+          cmd('macroRec', `${m.name}|${m.steps.length}`);
+          return say(m.steps.length ? `${m.name} saved with ${m.steps.length} step${m.steps.length === 1 ? '' : 's'}. View > Macros runs it.` : `${m.name} was saved, but it has no steps. Record again and use the ribbon, shortcuts or Replace All.`);
+        }
+        case 'markup':
+          setMarkup(arg as 'all');
+          return cmd('markup', arg);
+        case 'markupBy': {
+          const all = [...new Set(revisions(d).map((r) => r.author))];
+          const next = arg === 'all' ? [] : hideBy.includes(arg!) ? hideBy.filter((x) => x !== arg) : [...hideBy, arg!];
+          setHideBy(next);
+          return cmd('markupBy', all.filter((a) => !next.includes(a)).join(','));
+        }
+        case 'preview': {
+          const n = mergeRows(d).length;
+          if (!n) return say('Connect the list first: Select Recipients > Use an Existing List.');
+          const v = arg === 'toggle' ? (preview === null ? 0 : null) : Math.max(0, Math.min(n - 1, (preview ?? 0) + (arg === 'next' ? 1 : -1)));
+          setPreview(v);
+          return cmd('preview', v === null ? 'off' : mergeRows(d)[v].FirstName);
+        }
+        case 'dlg':
+          if (arg === 'ccProps') return setDialog({ k: 'plus', name: 'ccProps', arg: String(activeCc.current) });
+          if (arg === 'formula') {
+            const r = savedRange.current;
+            const td = r ? (closestEl(r.startContainer, 'td', pageRef.current!) as HTMLTableCellElement | null) : null;
+            return setDialog({ k: 'plus', name: 'formula', arg: td ? `${(td.parentElement as HTMLTableRowElement).rowIndex},${td.cellIndex}` : undefined });
+          }
+          break;
+        case 'picPos':
+        case 'picLock': {
+          const img = picEl();
+          if (!img) return say('Select a picture first.');
+          if (name === 'picPos') {
+            if (img.dataset.wrap === 'inline') return say('An In Line picture moves like a letter. Choose Wrap Text > Top and Bottom or Square first.');
+            img.dataset.pos = arg;
+            const p = img.parentElement!;
+            p.classList.remove('pos-left', 'pos-center', 'pos-right');
+            p.classList.add(`pos-${arg}`);
+          } else if (img.dataset.lock) delete img.dataset.lock;
+          else img.dataset.lock = '1';
+          sync(true);
+          cmd(name, arg);
+          return bump((x) => x + 1);
+        }
+        default:
+          break;
+      }
+      if (name === 'finishMerge') {
+        if (mergeRows(d).length && d.blocks.some((b) => b.k === 'p' && b.runs.some((r) => r.field === 'merge'))) cmd('finishMerge', String(mergeRows(d).length));
+        return;
+      }
+      if (plusRun(name, arg, api)) return;
+    }
+    runCore(name, arg);
+  };
+
+  const runCore = (name: string, arg?: string): void => {
     const page = pageRef.current;
     if (!page) return;
     const d = docRef.current;
@@ -764,7 +1019,7 @@ export default function WordEditor({ doc, onChange, onEvent, onUndo, onRedo, can
       case 'paste':
         return void pasteFromClipboard(arg as 'keep' | 'merge' | 'text' | undefined);
       case 'style':
-        return setStyle(arg as Style);
+        return setStyle(arg ?? 'Normal');
       case 'list':
         return listCmd(arg as 'bullet' | 'number');
       case 'indent':
@@ -892,8 +1147,9 @@ export default function WordEditor({ doc, onChange, onEvent, onUndo, onRedo, can
       case 'footer': {
         setPic(null);
         setHfEdit(name);
+        if (docRef.current.desktop) setTab('Header & Footer');
         cmd(name);
-        requestAnimationFrame(() => {
+        setTimeout(() => {
           const el = name === 'header' ? hdrRef.current : ftrRef.current;
           if (!el) return;
           el.focus();
@@ -909,11 +1165,11 @@ export default function WordEditor({ doc, onChange, onEvent, onUndo, onRedo, can
         sync(true);
         return focusPage();
       case 'pageNumbers': {
-        const plain = d.footer.filter((r) => !r.field && !/^(Page | of )$/.test(r.t));
+        const plain = (d.desktop ? fRuns : d.footer).filter((r) => !r.field && !/^(Page | of )$/.test(r.t));
         const footer: Run[] =
           arg === 'remove' ? plain : arg === 'plain' ? [...plain, ...(plain.length ? [{ t: '    ' }] : []), { t: '', field: 'page' }] : [...plain, ...(plain.length ? [{ t: '    ' }] : []), { t: 'Page ' }, { t: '', field: 'page' }, { t: ' of ' }, { t: '', field: 'pages' }];
         if (ftrRef.current) ftrRef.current.innerHTML = hfHtml(footer, fields);
-        commit({ ...d, footer });
+        commit(d.desktop ? setSection(d, owner, { footer }) : { ...d, footer });
         cmd('pageNumbers', arg ?? 'xofy');
         return say(arg === 'remove' ? 'Page numbers removed.' : 'Page numbers added to the footer.');
       }
@@ -928,10 +1184,10 @@ export default function WordEditor({ doc, onChange, onEvent, onUndo, onRedo, can
         return cmd('pageSize', arg);
       case 'tocInsert': {
         restore();
-        insertBlockEl(`<div class="toc" contenteditable="false" data-toc="[]"></div>`);
+        insertBlockEl(`<div class="toc" contenteditable="false" data-toc="[]"${arg === 'Table' || arg === 'Figure' ? ` data-of="${arg}"` : arg ? ` data-levels="${arg}"` : ''}></div>`);
         const next = sync(true, {}, false);
         tocUpdate(next, true);
-        cmd('tocInsert');
+        cmd('tocInsert', arg);
         return say('Table of contents inserted. After you change headings, use References > Update Table.');
       }
       case 'tocUpdate':
@@ -1176,13 +1432,54 @@ export default function WordEditor({ doc, onChange, onEvent, onUndo, onRedo, can
       pageRef.current?.querySelectorAll('.pic-p.sel').forEach((p) => p.classList.remove('sel'));
       setPic(null);
     }
+    if (docRef.current.desktop) {
+      const low = k.toLowerCase();
+      if (ctrl && !e.altKey && !e.shiftKey && ['b', 'i', 'u'].includes(low)) return stop(), run({ b: 'bold', i: 'italic', u: 'underline' }[low]!);
+      if (k === 'F4' && !e.altKey && !ctrl) return stop(), run('repeat');
+      if (k === 'F9' && e.altKey) return stop(), run('codes');
+      if (k === 'F9') return stop(), run('updateFields');
+      if (ctrl && e.altKey && e.shiftKey && (low === 's' || e.code === 'KeyS')) return stop(), run('pane', 'styles');
+      if (ctrl && e.altKey && !e.shiftKey && (low === 'f' || e.code === 'KeyF')) return stop(), run('dlg', 'footnote');
+      if (ctrl && e.altKey && !e.shiftKey && e.code === 'KeyC') {
+        stop();
+        const root = restore();
+        if (root) copiedLook.current = lookAt(root);
+        return;
+      }
+      if (ctrl && e.altKey && !e.shiftKey && e.code === 'KeyV') {
+        stop();
+        if (!copiedLook.current) return say('Copy the formatting first: click in the text and press Ctrl + Alt + C.');
+        if (docRef.current.protect || docRef.current.final) return run('painter');
+        const root = restore();
+        const r = root && pageRange(root);
+        if (!root || !r || r.collapsed) return say('Select the text first.');
+        paintLook(root, copiedLook.current);
+        sync(true);
+        return cmd('paint');
+      }
+      if (ctrl && !e.altKey && e.shiftKey && k === 'Enter') return stop(), run('secBreak', 'col');
+      if (e.altKey && !ctrl && /^[1-3]$/.test(k)) {
+        const m = docRef.current.macros?.find((x) => x.key === `Alt+${k}`);
+        if (m) return stop(), runMacro(m);
+      }
+      if (k === 'F3' && !e.shiftKey) {
+        const i = api.range().to;
+        const b = docRef.current.blocks[i];
+        const part = b?.k === 'p' ? docRef.current.parts?.find((p) => p.name.toLowerCase() === textOf(b.runs).trim().toLowerCase()) : undefined;
+        stop();
+        if (!part) return say('Type the name of a Quick Part on its own line, then press F3.');
+        const d = docRef.current;
+        api.commit({ ...d, blocks: [...d.blocks.slice(0, i), ...structuredClone(part.blocks), ...d.blocks.slice(i + 1)] });
+        return cmd('qpInsert', part.name);
+      }
+    }
     if (ctrl && !e.altKey && !e.shiftKey && (k === 'z' || k === 'Z')) return stop(), onUndo();
     if (ctrl && ((k === 'y' || k === 'Y') || (e.shiftKey && (k === 'z' || k === 'Z')))) return stop(), onRedo();
     if (ctrl && k === 'Enter') return stop(), pageBreak();
     if (ctrl && e.shiftKey && (e.code === 'Digit8' || k === '*' || k === '8')) return stop(), run('marks');
-    if (ctrl && e.altKey && (e.code === 'Digit1' || k === '1')) return stop(), setStyle('Heading 1');
-    if (ctrl && e.altKey && (e.code === 'Digit2' || k === '2')) return stop(), setStyle('Heading 2');
-    if (ctrl && e.shiftKey && (k === 'n' || k === 'N')) return stop(), setStyle('Normal');
+    if (ctrl && e.altKey && (e.code === 'Digit1' || k === '1')) return stop(), run('style', 'Heading 1');
+    if (ctrl && e.altKey && (e.code === 'Digit2' || k === '2')) return stop(), run('style', 'Heading 2');
+    if (ctrl && e.shiftKey && (k === 'n' || k === 'N')) return stop(), run('style', 'Normal');
     if (ctrl && e.altKey && (k === 'm' || k === 'M' || e.code === 'KeyM')) return stop(), newComment();
     if (ctrl && !e.shiftKey && (k === ' ' || e.code === 'Space')) return stop(), run('clearText');
     if (ctrl && (k === ']' || e.code === 'BracketRight')) return stop(), run('grow');
@@ -1203,6 +1500,7 @@ export default function WordEditor({ doc, onChange, onEvent, onUndo, onRedo, can
       return run('align', { l: 'left', e: 'center', r: 'right', j: 'justify' }[k.toLowerCase()]);
     }
     if (ctrl && !e.shiftKey && (k === 'a' || k === 'A')) {
+      if (docRef.current.desktop && !hfEdit) return stop(), run('selectAll');
       log({ type: 'select', kind: 'all' });
       return;
     }
@@ -1269,6 +1567,7 @@ export default function WordEditor({ doc, onChange, onEvent, onUndo, onRedo, can
   const onMouseDown = (e: React.MouseEvent<HTMLDivElement>) => {
     const page = pageRef.current!;
     setCtxMenu(null);
+    setFldMenu(null);
     if (e.button !== 0) return;
     const target = e.target as HTMLElement;
     if (target.tagName === 'IMG' && page.contains(target)) {
@@ -1314,6 +1613,21 @@ export default function WordEditor({ doc, onChange, onEvent, onUndo, onRedo, can
 
   const onClick = (e: React.MouseEvent<HTMLDivElement>) => {
     const target = e.target as HTMLElement;
+    const cc = target.closest<HTMLElement>('.f-cc');
+    if (cc) {
+      const i = [...pageRef.current!.querySelectorAll('.f-cc')].indexOf(cc);
+      activeCc.current = i;
+      const c = ctlOf({ arg: cc.dataset.arg });
+      if (c.type === 'check') {
+        const next = docRef.current;
+        cc.dataset.val = cc.dataset.val === '☒' ? '☐' : '☒';
+        lastOut.current = next;
+        sync(true);
+        return cmd('ccFill', `check|${c.title}`);
+      }
+      if (c.title || docRef.current.protect === 'forms') return setDialog({ k: 'plus', name: 'ccFill', arg: String(i) });
+      return setDialog({ k: 'plus', name: 'ccProps', arg: String(i) });
+    }
     const m = target.closest<HTMLElement>('mark.cm');
     if (m?.dataset.cm) {
       setPane('comments');
@@ -1369,6 +1683,13 @@ export default function WordEditor({ doc, onChange, onEvent, onUndo, onRedo, can
 
   const onContextMenu = (e: React.MouseEvent<HTMLDivElement>) => {
     const page = pageRef.current!;
+    const fld = (e.target as HTMLElement).closest<HTMLElement>('.fld');
+    if (fld && docRef.current.desktop) {
+      e.preventDefault();
+      const s = sheetRef.current!.getBoundingClientRect();
+      if (fld.classList.contains('f-cc')) activeCc.current = [...page.querySelectorAll('.f-cc')].indexOf(fld);
+      return setFldMenu({ x: (e.clientX - s.left) / z, y: (e.clientY - s.top) / z, el: fld });
+    }
     const p = caretFromPoint(e.clientX, e.clientY);
     if (!p) return;
     const hit = spellRanges(page, ignored).find((x) => {
@@ -1453,6 +1774,32 @@ export default function WordEditor({ doc, onChange, onEvent, onUndo, onRedo, can
     autosave: doc.autosave,
     authors,
     hasComments: doc.comments.length > 0,
+    desktop: doc.desktop
+      ? {
+          styles: styleNames(doc).filter((s) => !['Normal', 'Title', 'Heading 1', 'Heading 2'].includes(s)),
+          current: sel.cs ?? sel.style ?? '',
+          theme: doc.theme ?? 'Office',
+          numbered: !!doc.numbered,
+          section: { n: secIdx + 1, of: secs.length, landscape: !!secs[secIdx].p.landscape, first: !!secs[secIdx].p.first, link: !!secs[secIdx].p.link },
+          hf: hfEdit,
+          codes,
+          merge: { kind: doc.merge?.kind, source: !!doc.merge?.source, preview: preview === null ? null : (mergeRows(doc)[preview]?.FirstName ?? null), at: (preview ?? 0) + 1, of: mergeRows(doc).length },
+          markup,
+          hideBy,
+          parts: (doc.parts ?? []).map((p) => p.name),
+          rec: rec?.name ?? null,
+          noBreak: (() => {
+            const t = doc.blocks[sel.blockIdx];
+            return t?.k === 'table' && !!t.noBreak;
+          })(),
+          fit: (() => {
+            const t = doc.blocks[sel.blockIdx];
+            return t?.k === 'table' && !!t.fit;
+          })(),
+          lock: !!picEl()?.dataset.lock,
+          pos: picEl()?.dataset.pos,
+        }
+      : undefined,
   };
 
   const ribbon = <WordRibbon s={state} run={run} title={title} tab={tab} setTab={setTab} />;
@@ -1461,6 +1808,13 @@ export default function WordEditor({ doc, onChange, onEvent, onUndo, onRedo, can
   const cmCss = doc.comments
     .map((c) => `.wd-page mark.cm[data-cm="${c.id}"]{${c.id === activeCm ? 'background:#f9d77e;' : c.resolved ? 'background:transparent;' : ''}}`)
     .join('');
+  const wide = secs[secIdx].p.landscape ?? false;
+  const shut = !!doc.desktop && ((!!doc.protect && doc.protect !== 'tracked') || !!doc.final);
+  const plusCss = `${styleCss(doc)}${hideBy.map((a) => `.wd-page:not(.wx-compare) ins[data-a="${a}"]{color:inherit;text-decoration:none}.wd-page:not(.wx-compare) del[data-a="${a}"]{display:none}`).join('')}`;
+  const notes = doc.desktop ? paras(doc).flatMap((p) => p.runs.filter((r) => r.field === 'fn')).map((r) => r.arg ?? '') : [];
+  const nums = headingNumbers(doc);
+  /** Different First Page: nothing shows in the header and footer while the caret is on the section's first page. */
+  const bare = !!doc.desktop && !!secs[secIdx].p.first && !hfEdit && layout.pageOf[Math.min(sel.blockIdx, layout.pageOf.length - 1)] === layout.pageOf[secs[secIdx].from];
   const curPage = layout.pageOf[Math.min(sel.blockIdx, layout.pageOf.length - 1)] ?? 1;
 
   const renderDialog = () => {
@@ -1469,8 +1823,50 @@ export default function WordEditor({ doc, onChange, onEvent, onUndo, onRedo, can
     const d = docRef.current;
     switch (dialog.k) {
       case 'file':
-        return <Backstage name={d.name} cloud={d.cloud} onClose={close} run={run} />;
+        return <Backstage name={d.name} cloud={d.cloud} desktop={d.desktop} onClose={close} run={run} />;
+      case 'plus':
+        return (
+          <PlusDialog
+            key={`${dialog.name}:${dialog.arg ?? ''}`}
+            name={dialog.name}
+            arg={dialog.arg}
+            api={api}
+            run={run}
+            onClose={() => {
+              setDialog((x) => (x === dialog ? null : x));
+              refocus();
+            }}
+            onRecord={(name, key) => {
+              setRec({ name, key, steps: [] });
+              say('Recording… Do the steps once, then View > Macros > Stop Recording.');
+            }}
+            onMacro={runMacro}
+            onField={(arg) => {
+              const el = fldEl.current;
+              if (!el) return;
+              el.dataset.arg = arg;
+              if (el.dataset.field === 'date') el.dataset.val = '';
+              sync(true);
+              cmd('editField', `${el.dataset.field}|${arg}`);
+              bump((x) => x + 1);
+            }}
+          />
+        );
       case 'replace':
+        if (d.desktop)
+          return (
+            <SmartReplace
+              api={api}
+              onClose={close}
+              onStep={(arg) => {
+                if (!recRef.current) return;
+                const m = { ...recRef.current, steps: [...recRef.current.steps, { name: 'replaceAll', arg }] };
+                recRef.current = m;
+                setRec(m);
+              }}
+              onFindNext={(w, o) => (findNext(w, o) ? null : 'Word couldn’t find it in the document.')}
+            />
+          );
         return (
           <ReplaceDialog
             onClose={() => {
@@ -1525,7 +1921,11 @@ export default function WordEditor({ doc, onChange, onEvent, onUndo, onRedo, can
             size={d.page.size}
             landscape={d.page.landscape}
             onClose={close}
-            onDone={(range, printer) => cmd(printer.includes('PDF') ? 'pdf' : 'print', range)}
+            options={d.desktop}
+            onDone={(range, printer, _n, marks) => {
+              cmd(printer.includes('PDF') ? 'pdf' : 'print', range);
+              if (marks) cmd('pdfBookmarks', range);
+            }}
           />
         );
       case 'share':
@@ -1555,9 +1955,20 @@ export default function WordEditor({ doc, onChange, onEvent, onUndo, onRedo, can
             name={d.name}
             cloud={d.cloud}
             onClose={close}
-            onSave={(name, where) => {
-              commit({ ...docRef.current, name, cloud: where === 'onedrive', autosave: where === 'onedrive' }, false);
-              cmd('saveAs', `${where}|${name}`);
+            {...(d.desktop
+              ? {
+                  type: d.kind ?? 'docx',
+                  types: [
+                    ['docx', 'Word Document (*.docx)'],
+                    ['dotx', 'Word Template (*.dotx)'],
+                    ['docm', 'Word Macro-Enabled Document (*.docm)'],
+                  ] as [string, string][],
+                }
+              : {})}
+            onSave={(name, where, kind) => {
+              commit({ ...docRef.current, name, cloud: where === 'onedrive', autosave: where === 'onedrive', ...(kind ? { kind: kind as 'docx' } : {}) }, false);
+              cmd('saveAs', `${where}|${name}${kind ? `|${kind}` : ''}`);
+              if (kind === 'docx' && docRef.current.macros?.length) return say('A .docx file can’t keep macros. Save as Word Macro-Enabled Document (*.docm).');
               say(where === 'onedrive' ? `Saved to OneDrive as “${name}”. AutoSave is on.` : `Saved as “${name}” on this PC. AutoSave stays off.`);
             }}
           />
@@ -1583,11 +1994,21 @@ export default function WordEditor({ doc, onChange, onEvent, onUndo, onRedo, can
   return (
     <div className={`wd ${painter ? 'painting' : ''}`}>
       {ribbonHost ? createPortal(ribbon, ribbonHost) : ribbon}
-      <style>{cmCss}</style>
+      <style>{cmCss + plusCss}</style>
+      {doc.desktop && (doc.final || doc.encrypted || doc.label || rec) && (
+        <div className="wx-bar">
+          {rec && <span className="rec">● Recording {rec.name}: {rec.steps.length} steps</span>}
+          {rec && <button type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => run('macroStop')}>Stop Recording</button>}
+          {doc.final && <span>MARKED AS FINAL</span>}
+          {doc.final && <button type="button" onClick={() => run('final')}>Edit Anyway</button>}
+          {doc.encrypted && <span>🔒 Password needed to open</span>}
+          {doc.label && <span>Sensitivity: {doc.label}</span>}
+        </div>
+      )}
       <div className="wd-main">
         {nav && (
           <NavPane
-            heads={heads}
+            heads={doc.numbered ? heads.map((h) => ({ ...h, num: nums.get(h.index) })) : heads}
             tab={navTab}
             setTab={setNavTab}
             query={query}
@@ -1648,9 +2069,9 @@ export default function WordEditor({ doc, onChange, onEvent, onUndo, onRedo, can
               </button>
             </div>
           )}
-          <div className="wd-sheet" ref={sheetRef} style={{ width: pageW, minHeight: doc.page.landscape ? PAGE_W[doc.page.size] : PAGE_H[doc.page.size], zoom: z }} data-size={doc.page.size}>
+          <div className="wd-sheet" ref={sheetRef} style={{ width: pageW, minHeight: wide ? PAGE_W[doc.page.size] : PAGE_H[doc.page.size], zoom: z }} data-size={doc.page.size}>
             <div
-              className={`wd-hf wd-hdr ${hfEdit === 'header' ? 'editing' : ''} ${doc.header.length ? '' : 'empty'}`}
+              className={`wd-hf ${bare ? 'wx-bare' : ''} wd-hdr ${hfEdit === 'header' ? 'editing' : ''} ${doc.header.length ? '' : 'empty'}`}
               ref={hdrRef}
               style={{ paddingLeft: ml, paddingRight: mr, height: mt }}
               contentEditable={hfEdit === 'header'}
@@ -1663,7 +2084,7 @@ export default function WordEditor({ doc, onChange, onEvent, onUndo, onRedo, can
                 onKeyDown(e);
               }}
               onPaste={onPaste}
-              data-label="Header"
+              data-label={doc.desktop ? `Header – Section ${secIdx + 1}${secs[secIdx].p.link ? ' – Same as Previous' : ''}` : 'Header'}
               aria-label="Header"
             />
             {hfEdit && (
@@ -1672,17 +2093,24 @@ export default function WordEditor({ doc, onChange, onEvent, onUndo, onRedo, can
               </button>
             )}
             <div
-              className={`wd-page ${marks ? 'marks' : ''} ${hfEdit ? 'dim' : ''}`}
+              className={`wd-page ${marks ? 'marks' : ''} ${hfEdit ? 'dim' : ''} ${doc.numbered ? 'num' : ''} ${markup !== 'all' ? `mk-${markup}` : ''} ${doc.protect === 'forms' ? 'form' : ''}`}
               ref={pageRef}
               style={{ paddingLeft: ml, paddingRight: mr }}
-              contentEditable
+              contentEditable={!shut}
               suppressContentEditableWarning
               spellCheck={false}
               role="textbox"
               aria-multiline="true"
               aria-label="Document"
-              onInput={() => {
+              onInput={(e) => {
                 setPasteOpts(null);
+                // Enter after a Caption or Note starts the style's following style.
+                if (doc.desktop && (e.nativeEvent as InputEvent).inputType === 'insertParagraph') {
+                  const r = pageRange(pageRef.current!);
+                  const b = r ? blockOf(r.startContainer, pageRef.current!) : null;
+                  const cs = b?.dataset.cs;
+                  if (b && cs && !b.textContent && (styleDef(doc, cs).next ?? 'Normal') !== cs) delete b.dataset.cs;
+                }
                 sync();
               }}
               onKeyDown={onKeyDown}
@@ -1693,8 +2121,15 @@ export default function WordEditor({ doc, onChange, onEvent, onUndo, onRedo, can
               onPaste={onPaste}
               onContextMenu={onContextMenu}
             />
+            {notes.length > 0 && (
+              <ol className="wx-notes" style={{ marginLeft: ml, marginRight: mr }} aria-label="Footnotes">
+                {notes.map((n, i) => (
+                  <li key={i}>{n}</li>
+                ))}
+              </ol>
+            )}
             <div
-              className={`wd-hf wd-ftr ${hfEdit === 'footer' ? 'editing' : ''} ${doc.footer.length ? '' : 'empty'}`}
+              className={`wd-hf ${bare ? 'wx-bare' : ''} wd-ftr ${hfEdit === 'footer' ? 'editing' : ''} ${doc.footer.length ? '' : 'empty'}`}
               ref={ftrRef}
               style={{ paddingLeft: ml, paddingRight: mr, height: mt }}
               contentEditable={hfEdit === 'footer'}
@@ -1707,7 +2142,7 @@ export default function WordEditor({ doc, onChange, onEvent, onUndo, onRedo, can
                 onKeyDown(e);
               }}
               onPaste={onPaste}
-              data-label="Footer"
+              data-label={doc.desktop ? `Footer – Section ${secIdx + 1}${secs[secIdx].p.link ? ' – Same as Previous' : ''}` : 'Footer'}
               aria-label="Footer"
             />
             {picBox && pic !== null && (
@@ -1761,6 +2196,37 @@ export default function WordEditor({ doc, onChange, onEvent, onUndo, onRedo, can
                     </button>
                   </div>
                 )}
+              </div>
+            )}
+            {fldMenu && (
+              <div className="rb-menu wd-ctx" role="menu" style={{ left: fldMenu.x, top: fldMenu.y }}>
+                {(fldMenu.el.classList.contains('f-cc')
+                  ? [['Properties…', () => run('dlg', 'ccProps')]]
+                  : [
+                      ['Update Field', () => run('updateFields', 'all')],
+                      [
+                        'Edit Field…',
+                        () => {
+                          fldEl.current = fldMenu.el;
+                          setDialog({ k: 'plus', name: 'editField', arg: JSON.stringify({ field: fldMenu.el.dataset.field, arg: fldMenu.el.dataset.arg }) });
+                        },
+                      ],
+                      ['Toggle Field Codes', () => run('codes')],
+                    ]
+                ).map(([label, fn]) => (
+                  <button
+                    key={label as string}
+                    type="button"
+                    role="menuitem"
+                    onMouseDown={(e) => e.preventDefault()}
+                    onClick={() => {
+                      setFldMenu(null);
+                      (fn as () => void)();
+                    }}
+                  >
+                    {label as string}
+                  </button>
+                ))}
               </div>
             )}
             {ctxMenu && (
@@ -1836,12 +2302,15 @@ export default function WordEditor({ doc, onChange, onEvent, onUndo, onRedo, can
             onClose={() => setPane(null)}
           />
         )}
+        {pane === 'styles' && <StylesPane doc={doc} current={sel.cs ?? sel.style ?? ''} run={run} onClose={() => setPane(null)} />}
+        {pane === 'protect' && <ProtectPane doc={doc} api={api} run={run} onClose={() => setPane(null)} />}
         {pane === 'access' && <AccessPane issues={access} onClose={() => setPane(null)} onPick={onAccessPick} />}
       </div>
       <div className="wd-status" aria-live="polite">
         <span>
           Page {curPage} of {layout.pages}
         </span>
+        {doc.desktop && secs.length > 1 && <span>Section: {secIdx + 1}</span>}
         <button type="button" className="wd-sb-btn" onClick={() => run('wordCount')} title="Word Count">
           {words.toLocaleString('en-US')} words
         </button>

@@ -104,12 +104,33 @@ export interface WState {
   autosave: boolean;
   authors: string[];
   hasComments: boolean;
+  /** The desktop app's extra state (intermediate course) */
+  desktop?: {
+    styles: string[];
+    current: string;
+    theme: string;
+    numbered: boolean;
+    section: { n: number; of: number; landscape: boolean; first: boolean; link: boolean };
+    hf: null | 'header' | 'footer';
+    codes: boolean;
+    merge: { kind?: string; source: boolean; preview: string | null; at: number; of: number };
+    markup: string;
+    hideBy: string[];
+    parts: string[];
+    rec: string | null;
+    noBreak: boolean;
+    fit: boolean;
+    lock: boolean;
+    pos?: string;
+  };
 }
 
 export type Run = (name: string, arg?: string) => void;
 
 const TABS = ['File', 'Home', 'Insert', 'Layout', 'References', 'Review', 'View'] as const;
-type Tab = (typeof TABS)[number] | 'Table Design' | 'Table Layout' | 'Picture Format';
+const DESKTOP_TABS = ['File', 'Home', 'Insert', 'Design', 'Layout', 'References', 'Mailings', 'Review', 'View', 'Developer'] as const;
+type Tab = (typeof DESKTOP_TABS)[number] | 'Table Design' | 'Table Layout' | 'Picture Format' | 'Header & Footer';
+const CTX_TABS: string[] = ['Table Design', 'Table Layout', 'Picture Format', 'Header & Footer'];
 
 export const FONTS = ['Calibri', 'Aptos', 'Arial', 'Cambria', 'Georgia', 'Segoe UI', 'Times New Roman', 'Courier New', 'Comic Sans MS'];
 export const SIZES = [8, 9, 10, 10.5, 11, 12, 14, 16, 18, 20, 24, 26, 28, 36, 48];
@@ -214,7 +235,48 @@ function SearchBox({ run }: { run: Run }) {
   );
 }
 
-function TableGridBtn({ run, big }: { run: Run; big: boolean }) {
+/** A style in the gallery, with Word's right-click menu in the desktop practice. */
+function StyleBtn({ name, tip, cls, on, desktop, run }: { name: string; tip: string; cls: string; on: boolean; desktop: boolean; run: Run }) {
+  const [menu, setMenu] = useState(false);
+  const ref = useOutsideClose(menu, () => setMenu(false));
+  const pick = (cmd: string, arg: string) => () => {
+    setMenu(false);
+    run(cmd, arg);
+  };
+  return (
+    <div className="rb-menu-wrap" ref={ref}>
+      <button
+        type="button"
+        role="option"
+        aria-selected={on}
+        className={`wd-style ${cls} ${on ? 'on' : ''}`}
+        title={desktop ? `${tip}\nRight-click: Modify, Update to Match Selection` : tip}
+        onMouseDown={keepFocus}
+        onClick={() => run('style', name)}
+        onContextMenu={(e) => {
+          if (!desktop) return;
+          e.preventDefault();
+          setMenu(true);
+        }}
+      >
+        <span className="wd-style-a">AaBbCc</span>
+        <span className="wd-style-n">{name}</span>
+      </button>
+      {menu && (
+        <div className="rb-menu" role="menu" ref={placeMenu}>
+          <button type="button" role="menuitem" onMouseDown={keepFocus} onClick={pick('styleMatch', name)}>
+            Update {name} to Match Selection
+          </button>
+          <button type="button" role="menuitem" onMouseDown={keepFocus} onClick={pick('dlg', `style|${name}`)}>
+            Modify…
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function TableGridBtn({ run, big, desktop }: { run: Run; big: boolean; desktop?: boolean }) {
   const [open, setOpen] = useState(false);
   const [hover, setHover] = useState<[number, number]>([0, 0]);
   const ref = useOutsideClose(open, () => setOpen(false));
@@ -256,6 +318,19 @@ function TableGridBtn({ run, big }: { run: Run; big: boolean }) {
               )),
             )}
           </div>
+          {desktop && (
+            <button
+              type="button"
+              role="menuitem"
+              onMouseDown={keepFocus}
+              onClick={() => {
+                setOpen(false);
+                run('textToTable');
+              }}
+            >
+              Convert Text to Table…
+            </button>
+          )}
         </div>
       )}
     </div>
@@ -272,8 +347,10 @@ export default function WordRibbon({ s, run, title, tab, setTab }: { s: WState; 
     ro.observe(el);
     return () => ro.disconnect();
   }, []);
-  const ctxTabs: Tab[] = [...(s.table ? (['Table Design', 'Table Layout'] as Tab[]) : []), ...(s.pic ? (['Picture Format'] as Tab[]) : [])];
-  const shown: Tab = (['Table Design', 'Table Layout', 'Picture Format'] as string[]).includes(tab) && !ctxTabs.includes(tab as Tab) ? 'Home' : (tab as Tab);
+  const dt = s.desktop;
+  const tabs = dt ? DESKTOP_TABS : TABS;
+  const ctxTabs: Tab[] = [...(dt?.hf ? (['Header & Footer'] as Tab[]) : []), ...(s.table ? (['Table Design', 'Table Layout'] as Tab[]) : []), ...(s.pic ? (['Picture Format'] as Tab[]) : [])];
+  const shown: Tab = CTX_TABS.includes(tab) && !ctxTabs.includes(tab as Tab) ? 'Home' : (tab as Tab);
 
   const later = (f: string, w: string) => run('later', `${f}|${w}`);
   const L = (label: string, icon: React.ReactNode, where = 'the desktop app', big = false) => (
@@ -289,6 +366,26 @@ export default function WordRibbon({ s, run, title, tab, setTab }: { s: WState; 
     <button type="button" className="rb-check" onMouseDown={keepFocus} onClick={() => run(cmd)} aria-pressed={on} title={tip}>
       {on ? <CheckmarkSquareRegular /> : <SquareRegular />} {label}
     </button>
+  );
+
+  const quickParts = () => (
+    <MenuBtn
+      big={!compact}
+      icon={<TextBulletListSquareRegular />}
+      label="Quick Parts"
+      tip={'Quick Parts\nFields and saved pieces of text.'}
+      items={[
+        { label: 'Field', heading: true },
+        { label: 'Date', hint: '{ DATE }', onClick: () => run('field', 'date') },
+        { label: 'FileName', hint: '{ FILENAME }', onClick: () => run('field', 'filename') },
+        { label: 'StyleRef: Heading 1', hint: '{ STYLEREF }', onClick: () => run('field', 'styleref') },
+        { label: 'Page', hint: '{ PAGE }', onClick: () => run('field', 'page') },
+        { label: 'NumPages', hint: '{ NUMPAGES }', onClick: () => run('field', 'pages') },
+        { label: 'Gallery', heading: true },
+        ...(s.desktop?.parts ?? []).map((n) => ({ label: n, onClick: () => run('qpInsert', n) })),
+        { label: 'Save Selection to Quick Part Gallery…', onClick: () => run('dlg', 'quickPart') },
+      ]}
+    />
   );
 
   let body: React.ReactNode = null;
@@ -368,6 +465,17 @@ export default function WordRibbon({ s, run, title, tab, setTab }: { s: WState; 
               <Row>
                 {S('Bullets', <TextBulletListLtrRegular />, 'Bullets\nOr type - and a space at the start of a line.', 'list', 'bullet', s.list === 'bullet')}
                 {S('Numbering', <TextNumberListLtrRegular />, 'Numbering\nOr type 1. and a space at the start of a line.', 'list', 'number', s.list === 'number')}
+                {dt && (
+                  <MenuBtn
+                    icon={<TextNumberListLtrRegular />}
+                    label="1.1"
+                    tip="Multilevel List"
+                    items={[
+                      { label: '1 Heading 1, 1.1 Heading 2', checked: dt.numbered, onClick: () => run('numbering') },
+                      { label: 'Define New Multilevel List…', onClick: () => run('later', 'Define New Multilevel List|Word (Home > Multilevel List)') },
+                    ]}
+                  />
+                )}
                 {S('Decrease Indent', <TextIndentDecreaseRegular />, 'Decrease Indent (Shift + Tab in a list)', 'outdent')}
                 {S('Increase Indent', <TextIndentIncreaseRegular />, 'Increase Indent (Tab in a list)', 'indent')}
                 {S('Show/Hide ¶', <TextParagraphRegular />, 'Show/Hide ¶ (Ctrl + Shift + 8)\nShows paragraph marks and spaces.', 'marks', undefined, s.marks)}
@@ -394,21 +502,11 @@ export default function WordRibbon({ s, run, title, tab, setTab }: { s: WState; 
           <Group name="Styles">
             <div className="wd-styles" role="listbox" aria-label="Styles">
               {STYLES.map((st) => (
-                <button
-                  key={st.name}
-                  type="button"
-                  role="option"
-                  aria-selected={s.style === st.name}
-                  className={`wd-style ${st.cls} ${s.style === st.name ? 'on' : ''}`}
-                  title={`${st.name}${st.key ? ` (${st.key})` : ''}`}
-                  onMouseDown={keepFocus}
-                  onClick={() => run('style', st.name)}
-                >
-                  <span className="wd-style-a">AaBbCc</span>
-                  <span className="wd-style-n">{st.name}</span>
-                </button>
+                <StyleBtn key={st.name} name={st.name} cls={st.cls} tip={`${st.name}${st.key ? ` (${st.key})` : ''}`} on={(dt?.current ?? s.style) === st.name} desktop={!!dt} run={run} />
               ))}
+              {dt?.styles.map((n) => <StyleBtn key={n} name={n} cls="st-normal" tip={n} on={dt.current === n} desktop run={run} />)}
             </div>
+            {dt && S('Styles Pane', <TextParagraphRegular />, 'Styles pane (Ctrl + Alt + Shift + S)\nModify styles and make new ones.', 'pane', 'styles', s.pane === 'styles', true)}
           </Group>
           <Group name="Editing">
             <Col>
@@ -430,7 +528,7 @@ export default function WordRibbon({ s, run, title, tab, setTab }: { s: WState; 
             {B('Page Break', <DocumentPageBreakRegular />, 'Page Break (Ctrl + Enter)\nStart a new page cleanly.', 'pageBreak')}
           </Group>
           <Group name="Tables">
-            <TableGridBtn run={run} big={!compact} />
+            <TableGridBtn run={run} big={!compact} desktop={!!dt} />
           </Group>
           <Group name="Illustrations">
             <MenuBtn
@@ -461,9 +559,11 @@ export default function WordRibbon({ s, run, title, tab, setTab }: { s: WState; 
                 { label: 'Page X of Y (Bottom)', onClick: () => run('pageNumbers', 'xofy') },
                 { label: 'Plain Number (Bottom)', onClick: () => run('pageNumbers', 'plain') },
                 { label: 'Remove Page Numbers', onClick: () => run('pageNumbers', 'remove') },
+                ...(dt ? [{ label: 'Format Page Numbers…', onClick: () => run('dlg', 'pageFmt') }] : []),
               ]}
             />
           </Group>
+          {dt && <Group name="Text">{quickParts()}</Group>}
         </>
       );
       break;
@@ -488,8 +588,8 @@ export default function WordRibbon({ s, run, title, tab, setTab }: { s: WState; 
               label="Orientation"
               tip="Orientation"
               items={[
-                { label: 'Portrait', checked: !s.page.landscape, onClick: () => run('orientation', 'portrait') },
-                { label: 'Landscape', checked: s.page.landscape, onClick: () => run('orientation', 'landscape') },
+                { label: 'Portrait', checked: !(dt ? dt.section.landscape : s.page.landscape), onClick: () => run(dt ? 'secLandscape' : 'orientation', 'portrait') },
+                { label: 'Landscape', checked: dt ? dt.section.landscape : s.page.landscape, onClick: () => run(dt ? 'secLandscape' : 'orientation', 'landscape') },
               ]}
             />
             <MenuBtn
@@ -509,7 +609,14 @@ export default function WordRibbon({ s, run, title, tab, setTab }: { s: WState; 
               tip="Breaks"
               items={[
                 { label: 'Page', hint: 'Ctrl + Enter', onClick: () => run('pageBreak') },
-                { label: 'Section Breaks (desktop app)', onClick: () => run('later', 'Section Breaks|the desktop app') },
+                ...(dt
+                  ? [
+                      { label: 'Column', hint: 'Ctrl + Shift + Enter', onClick: () => run('secBreak', 'col') },
+                      { label: 'Section Breaks', heading: true },
+                      { label: 'Next Page', hint: 'New section on a new page', onClick: () => run('secBreak', 'next') },
+                      { label: 'Continuous', hint: 'New section on the same page', onClick: () => run('secBreak', 'cont') },
+                    ]
+                  : [{ label: 'Section Breaks (desktop app)', onClick: () => run('later', 'Section Breaks|the desktop app') }]),
               ]}
             />
           </Group>
@@ -559,13 +666,36 @@ export default function WordRibbon({ s, run, title, tab, setTab }: { s: WState; 
               tip={'Table of Contents\nBuilt from your Heading styles.'}
               items={[
                 { label: 'Automatic Table', onClick: () => run('tocInsert') },
+                ...(dt ? [{ label: 'Custom Table of Contents…', onClick: () => run('dlg', 'toc') }] : []),
                 { label: 'Remove Table of Contents', onClick: () => run('tocRemove') },
               ]}
             />
             {S('Update Table', <ArrowSyncRegular />, 'Update Table\nBring the contents up to date after you change headings.', 'tocUpdate', undefined, undefined, true)}
           </Group>
-          <Group name="Footnotes">{L('Insert Footnote', <NumberSymbolRegular />, 'a later version of this practice', true)}</Group>
-          <Group name="Citations & Bibliography">{L('Insert Citation', <BookOpenRegular />, 'a later version of this practice', true)}</Group>
+          {dt && (
+            <>
+              <Group name="Footnotes">{B('Insert Footnote', <NumberSymbolRegular />, 'Insert Footnote (Ctrl + Alt + F)\nNumbered for you, and moves with its text.', 'dlg', 'footnote')}</Group>
+              <Group name="Captions">
+                {B('Insert Caption', <ImageAltTextRegular />, 'Insert Caption\nNumbers tables and figures for you.', 'dlg', 'caption')}
+                <Col>
+                  <MenuBtn
+                    icon={<TextBulletListLtrRegular />}
+                    label="Insert Table of Figures"
+                    tip={'Insert Table of Figures\nA list of every table or figure caption.'}
+                    items={[
+                      { label: 'List of Tables', onClick: () => run('tocInsert', 'Table') },
+                      { label: 'List of Figures', onClick: () => run('tocInsert', 'Figure') },
+                    ]}
+                  />
+                  {S('Cross-reference', <ArrowNextRegular />, 'Cross-reference\nPoint to a caption by its number.', 'dlg', 'xref', undefined, true)}
+                  {S('Update All Fields', <ArrowSyncRegular />, 'Update All Fields\nThe same as Ctrl + A, then F9.', 'updateFields', 'all', undefined, true)}
+                </Col>
+              </Group>
+              <Group name="Citations & Bibliography">{L('Insert Citation', <BookOpenRegular />, 'Word (References > Insert Citation)', true)}</Group>
+            </>
+          )}
+          {!dt && <Group name="Footnotes">{L('Insert Footnote', <NumberSymbolRegular />, 'a later version of this practice', true)}</Group>}
+          {!dt && <Group name="Citations & Bibliography">{L('Insert Citation', <BookOpenRegular />, 'a later version of this practice', true)}</Group>}
         </>
       );
       break;
@@ -591,7 +721,32 @@ export default function WordRibbon({ s, run, title, tab, setTab }: { s: WState; 
             </Col>
             {B('Show Comments', <CommentRegular />, 'Show Comments', 'pane', 'comments', s.pane === 'comments')}
           </Group>
-          <Group name="Tracking">{B('Track Changes', <EditRegular />, 'Track Changes\nEvery edit is marked so the author can accept or reject it.', 'track', undefined, s.track)}</Group>
+          <Group name="Tracking">{B('Track Changes', <EditRegular />, 'Track Changes\nEvery edit is marked so the author can accept or reject it.', 'track', undefined, s.track)}
+            {dt && (
+              <Col>
+                <MenuBtn
+                  icon={<ReadAloudRegular />}
+                  label={dt.markup === 'all' ? 'All Markup' : dt.markup === 'simple' ? 'Simple Markup' : 'No Markup'}
+                  tip="Display for Review"
+                  items={[
+                    { label: 'Simple Markup', checked: dt.markup === 'simple', onClick: () => run('markup', 'simple') },
+                    { label: 'All Markup', checked: dt.markup === 'all', onClick: () => run('markup', 'all') },
+                    { label: 'No Markup', checked: dt.markup === 'none', onClick: () => run('markup', 'none') },
+                  ]}
+                />
+                <MenuBtn
+                  icon={<CommentRegular />}
+                  label="Show Markup"
+                  tip={'Show Markup\nPick whose changes you see.'}
+                  items={[
+                    { label: 'Specific People', heading: true },
+                    { label: 'All Reviewers', checked: !dt.hideBy.length, onClick: () => run('markupBy', 'all') },
+                    ...s.authors.map((a) => ({ label: a, checked: !dt.hideBy.includes(a), onClick: () => run('markupBy', a) })),
+                  ]}
+                />
+              </Col>
+            )}
+          </Group>
           <Group name="Changes">
             <MenuBtn
               big={!compact}
@@ -621,6 +776,8 @@ export default function WordRibbon({ s, run, title, tab, setTab }: { s: WState; 
               {S('Next', <ArrowNextRegular />, 'Next Change', 'changeNav', 'next', undefined, true)}
             </Col>
           </Group>
+          {dt && <Group name="Compare">{B('Compare', <DocumentRegular />, 'Compare\nMark every difference between two versions.', 'dlg', 'compare')}</Group>}
+          {dt && <Group name="Protect">{B('Restrict Editing', <SquareRegular />, 'Restrict Editing\nChoose what other people may change.', 'pane', 'protect', s.pane === 'protect')}</Group>}
         </>
       );
       break;
@@ -644,6 +801,20 @@ export default function WordRibbon({ s, run, title, tab, setTab }: { s: WState; 
             {B('100%', <SearchRegular />, 'Zoom to 100%', 'zoom', '100')}
             {B('Page Width', <ResizeImageRegular />, 'Zoom to the page width', 'zoom', 'fit')}
           </Group>
+          {dt && (
+            <Group name="Macros">
+              <MenuBtn
+                big={!compact}
+                icon={<ArrowSyncRegular />}
+                label="Macros"
+                tip={'Macros\nRecord steps once, then replay them.'}
+                items={[
+                  { label: 'View Macros', onClick: () => run('dlg', 'macros') },
+                  dt.rec ? { label: 'Stop Recording', onClick: () => run('macroStop') } : { label: 'Record Macro…', onClick: () => run('dlg', 'record') },
+                ]}
+              />
+            </Group>
+          )}
           <Group name="Immersive">{L('Immersive Reader', <ReadAloudRegular />, 'Word (View > Immersive Reader)', true)}</Group>
         </>
       );
@@ -702,7 +873,22 @@ export default function WordRibbon({ s, run, title, tab, setTab }: { s: WState; 
               {S('Align Right', <TextAlignRightRegular />, 'Align Right\nNumbers line up when they are right-aligned.', 'align', 'right', s.align === 'right')}
             </Row>
           </Group>
-          <Group name="Data">{B('Repeat Header Rows', <TableRegular />, 'Repeat Header Rows\nShow the header row again at the top of each page.', 'tRepeat', undefined, s.table.repeat)}</Group>
+          <Group name="Data">{B('Repeat Header Rows', <TableRegular />, 'Repeat Header Rows\nShow the header row again at the top of each page.', 'tRepeat', undefined, s.table.repeat)}
+            {dt && (
+              <Col>
+                {S('Sort', <ArrowSyncRegular />, 'Sort\nPut the rows in order of one column.', 'dlg', 'sort', undefined, true)}
+                {S('Formula', <NumberSymbolRegular />, 'Formula\n=SUM(ABOVE) adds the numbers above.', 'dlg', 'formula', undefined, true)}
+              </Col>
+            )}
+          </Group>
+          {dt && (
+            <Group name="Table">
+              <Col>
+                {check('Allow row to break across pages', !dt.noBreak, 'tNoBreak', 'Table Properties > Row\nUntick it so a row never splits over two pages.')}
+                {check('AutoFit to Window', dt.fit, 'tFit', 'AutoFit to Window\nThe table fills the page width.')}
+              </Col>
+            </Group>
+          )}
         </>
       );
       break;
@@ -722,6 +908,18 @@ export default function WordRibbon({ s, run, title, tab, setTab }: { s: WState; 
                 { label: 'Top and Bottom', checked: s.pic.wrap === 'topBottom', onClick: () => run('wrap', 'topBottom') },
               ]}
             />
+            {dt && (
+              <>
+                <MenuBtn
+                  big={!compact}
+                  icon={<TextAlignCenterRegular />}
+                  label="Position"
+                  tip={'Position\nPlace a floating picture on the page.'}
+                  items={(['left', 'center', 'right'] as const).map((p) => ({ label: `Horizontal: ${p === 'center' ? 'Centered' : p[0].toUpperCase() + p.slice(1)} relative to margin`, checked: dt.pos === p, onClick: () => run('picPos', p) }))}
+                />
+                {check('Lock anchor', dt.lock, 'picLock', 'Lock anchor\nKeep the picture tied to its paragraph.')}
+              </>
+            )}
           </Group>
           <Group name="Size">
             <Col>
@@ -731,6 +929,143 @@ export default function WordRibbon({ s, run, title, tab, setTab }: { s: WState; 
             <div className="wd-picw">{s.pic.w}%</div>
           </Group>
           <Group name="Delete">{B('Delete', <DeleteRegular />, 'Delete the picture (Delete)', 'picDelete')}</Group>
+        </>
+      );
+      break;
+    case 'Design':
+      body = dt && (
+        <Group name="Document Formatting">
+          <MenuBtn
+            big={!compact}
+            icon={<TextColorRegular />}
+            label="Themes"
+            tip={'Themes\nColours and fonts for every style at once.'}
+            items={['Office', 'Facet', 'Slate', 'Company'].map((n) => ({ label: n, hint: n === 'Company' ? 'Your company’s colours and fonts' : undefined, checked: dt.theme === n, onClick: () => run('theme', n) }))}
+          />
+          {L('Set as Default', <CheckmarkRegular />, 'Word (Design > Set as Default)', true)}
+          {L('Watermark', <DocumentRegular />, 'Word (Design > Watermark)', true)}
+        </Group>
+      );
+      break;
+    case 'Mailings':
+      body = dt && (
+        <>
+          <Group name="Start Mail Merge">
+            <MenuBtn
+              big={!compact}
+              icon={<DocumentRegular />}
+              label="Start Mail Merge"
+              tip="Start Mail Merge"
+              items={[
+                { label: 'Letters', checked: dt.merge.kind === 'letters', onClick: () => run('mergeKind', 'letters') },
+                { label: 'E-mail Messages', checked: dt.merge.kind === 'email', onClick: () => run('mergeKind', 'email') },
+                { label: 'Labels…', onClick: () => run('later', 'Labels|Word (Mailings > Start Mail Merge > Labels)') },
+              ]}
+            />
+            <MenuBtn
+              big={!compact}
+              icon={<TableRegular />}
+              label="Select Recipients"
+              tip="Select Recipients"
+              items={[
+                { label: 'Type a New List…', onClick: () => run('later', 'Type a New List|Word (practice: use the existing list)') },
+                { label: 'Use an Existing List…', onClick: () => run('dlg', 'source') },
+              ]}
+            />
+            {B('Edit Recipient List', <EditRegular />, 'Edit Recipient List\nLeave people out, or sort the list.', 'dlg', 'recipients')}
+          </Group>
+          <Group name="Write & Insert Fields">
+            <MenuBtn
+              big={!compact}
+              icon={<TextProofingToolsRegular />}
+              label="Insert Merge Field"
+              tip="Insert Merge Field"
+              items={['FirstName', 'Email', 'Line', 'Output', 'Target', 'ReviewDate', 'Status'].map((f) => ({ label: f, disabled: !dt.merge.source, onClick: () => run('mergeField', f) }))}
+            />
+            <MenuBtn
+              big={!compact}
+              icon={<TextBulletListSquareRegular />}
+              label="Rules"
+              tip={'Rules\nText that depends on the data.'}
+              items={[{ label: 'If…Then…Else…', onClick: () => run('dlg', 'rule') }, { label: 'Skip Record If…', onClick: () => run('later', 'Skip Record If|Word (Mailings > Rules)') }]}
+            />
+          </Group>
+          <Group name="Preview Results">
+            {B('Preview Results', <SearchRegular />, 'Preview Results\nSee real data in place of the fields.', 'preview', 'toggle', dt.merge.preview !== null)}
+            <Col>
+              {S('Previous Record', <ArrowPreviousRegular />, 'Previous Record', 'preview', 'prev')}
+              {S('Next Record', <ArrowNextRegular />, 'Next Record', 'preview', 'next')}
+            </Col>
+            <span className="wx-rec">{dt.merge.preview ? `${dt.merge.at} of ${dt.merge.of}: ${dt.merge.preview}` : ''}</span>
+          </Group>
+          <Group name="Finish">
+            <MenuBtn
+              big={!compact}
+              icon={<CheckmarkSquareRegular />}
+              label="Finish & Merge"
+              tip="Finish & Merge"
+              items={[
+                {
+                  label: 'Edit Individual Documents…',
+                  onClick: () => {
+                    run('dlg', 'merged');
+                    run('finishMerge', 'edit');
+                  },
+                },
+                { label: 'Print Documents…', onClick: () => run('later', 'Print Documents|Word (check the individual documents first)') },
+                { label: 'Send Email Messages…', onClick: () => run('later', 'Send Email Messages|Word with Outlook') },
+              ]}
+            />
+          </Group>
+        </>
+      );
+      break;
+    case 'Developer':
+      body = dt && (
+        <>
+          <Group name="Code">
+            {B('Macros', <ArrowSyncRegular />, 'Macros', 'dlg', 'macros')}
+            {dt.rec ? B('Stop Recording', <SquareRegular />, 'Stop Recording', 'macroStop') : B('Record Macro', <CheckmarkSquareRegular />, 'Record Macro', 'dlg', 'record')}
+          </Group>
+          <Group name="Controls">
+            {B('Plain Text', <TextProofingToolsRegular />, 'Plain Text Content Control', 'cc', 'text')}
+            {B('Drop-Down List', <TextBulletListSquareRegular />, 'Drop-Down List Content Control', 'cc', 'list')}
+            {B('Date Picker', <NumberSymbolRegular />, 'Date Picker Content Control', 'cc', 'date')}
+            {B('Check Box', <CheckmarkSquareRegular />, 'Check Box Content Control', 'cc', 'check')}
+            {B('Properties', <EditRegular />, 'Properties\nTitle, list items and date format of the control you clicked last.', 'dlg', 'ccProps')}
+          </Group>
+          <Group name="Protect">{B('Restrict Editing', <SquareRegular />, 'Restrict Editing', 'pane', 'protect', s.pane === 'protect')}</Group>
+        </>
+      );
+      break;
+    case 'Header & Footer':
+      body = dt?.hf && (
+        <>
+          <Group name="Header & Footer">
+            <MenuBtn
+              big={!compact}
+              icon={<NumberSymbolRegular />}
+              label="Page Number"
+              tip="Page Number"
+              items={[
+                { label: 'Current Position: Page X', onClick: () => run('field', 'page') },
+                { label: 'Current Position: number of pages', onClick: () => run('field', 'pages') },
+                { label: 'Format Page Numbers…', onClick: () => run('dlg', 'pageFmt') },
+              ]}
+            />
+          </Group>
+          <Group name="Insert">{quickParts()}</Group>
+          <Group name="Options">
+            <Col>
+              {check('Different First Page', dt.section.first, 'hfFirst', 'Different First Page\nNo header or footer on the first page of this section.')}
+              {check('Link to Previous', dt.section.link, 'hfLink', 'Link to Previous\nUntick it to give this section its own header and footer.')}
+            </Col>
+            <span className="wx-rec">
+              Section {dt.section.n} of {dt.section.of}
+            </span>
+          </Group>
+          <Group name="Navigation">{dt.hf === 'header' ? B('Go to Footer', <DocumentFooterRegular />, 'Go to Footer', 'footer') : B('Go to Header', <DocumentHeaderRegular />, 'Go to Header', 'header')}</Group>
+          <Group name="Close">{B('Close Header and Footer', <DismissRegular />, 'Close Header and Footer (Esc)', 'closeHf')}</Group>
         </>
       );
       break;
@@ -776,7 +1111,7 @@ export default function WordRibbon({ s, run, title, tab, setTab }: { s: WState; 
         </button>
       </div>
       <div className="rb-tabs" role="tablist">
-        {[...TABS, ...ctxTabs].map((t) => (
+        {[...tabs, ...ctxTabs].map((t) => (
           <button
             key={t}
             type="button"

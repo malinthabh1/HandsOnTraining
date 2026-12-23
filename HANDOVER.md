@@ -21,14 +21,16 @@ how the owner likes to work, the house rules, and where things stand.
 | Excel Basics | `#/basics` | `m1`–`m7` | grid (`src/grid`) |
 | Excel Advanced | `#/advanced` | `a1`–`a6` | grid |
 | Word Basics | `#/word` | `w1`–`w6` | `src/word/WordEditor.tsx` |
+| Word Intermediate | `#/wordi` | `wi1`–`wi6` | the same Word editor, with `desktop: true` |
 | PowerPoint Basics | `#/ppt` | `p1`–`p6` | `src/ppt/PptEditor.tsx` |
 | Power BI Basics | `#/pbi` | `b1`–`b7` | `src/pbi/PbiEditor.tsx` |
 | Power Apps Basics | `#/pa` | `c1`–`c7` | `src/pa/PaEditor.tsx` |
 
-## State at handover (11 Dec 2026)
+## State at the first handover (11 Dec 2026)
 
-- `main` is in sync with `origin/main`. The latest commit is `ad5c5f9 Add the PowerPoint Basics course`.
-- Type-check is clean, all 210 tests pass, and `npm run build` works.
+Courses added since then are listed under the gaps below; see `git log` for the latest work.
+
+- Type-check, tests and `npm run build` all passed.
 - PowerPoint Basics was the latest work. It was checked in the browser: slide size, layouts,
   the title placeholder, Slide Show keys (next, jump to slide, Esc), table insert and cell
   paste, Sinhala, and the home page. **Not clicked through by hand:** the animation, comment,
@@ -39,7 +41,8 @@ how the owner likes to work, the house rules, and where things stand.
 - Power BI Basics (`b1`–`b7`) was added after this handover. See "Power BI practice" below.
 - Power Apps Basics (`c1`–`c7`) was added after that. See "Power Apps practice" below.
 - Computer Basics (`d1`–`d6`) came next, and is listed first on the home page. See "Computer Basics practice" below.
-- The main bundle is ~820 kB (the Vite warns about chunk size). The editors are already lazy;
+- Three intermediate courses follow (Dec 2026), from the owner's three decks. Word Intermediate is in. See "Word Intermediate" below.
+- The main bundle is over 1 MB (Vite warns about chunk size). The editors are already lazy;
   the course data and the Sinhala translations are not.
 - In the browser preview pane, keyboard Ctrl+V can't read the clipboard. To test a paste,
   dispatch a `ClipboardEvent('paste')` with a `DataTransfer`. This is a limit of the pane;
@@ -104,6 +107,20 @@ npm run build
   Checks read the model plus that log; for example, `checkTheme` needs both a theme other
   than Office and a `variant` command.
 - `src/chunks.ts`: lazy loaders, with a prefetch per app.
+
+### Word Intermediate (`src/word`, `desktop: true`)
+
+- A document with `desktop: true` gets the desktop ribbon (Design, Mailings, Developer, Header & Footer)
+  and keys (F4, F9, Alt + F9, F3, Ctrl + Alt + C / V). Word Basics documents don't set it and are unchanged.
+- `model.ts` has the extra parts: section breaks, `Run.field`/`arg` (PAGE, DATE, REF, SEQ, MERGEFIELD, IF,
+  content controls…), custom `styles`, `sec` (each section's page setup, header, footer and numbering),
+  `merge`, `macros`, `parts` (Quick Parts), `others` (files for Compare), `protect`, `label`, `final`, `props`.
+- `plus.ts` holds the model functions, `plusRun.ts` the commands, `WordPlus.tsx` the dialogs and panes.
+  `run` in `WordEditor.tsx` wraps every command: protection guard, macro recording and F4, then `plusRun`, then `runCore`.
+- Fields keep their stored result until they're updated, as in Word, so a stale cross-reference stays stale until F9.
+- A header or footer belongs to the first section it's linked to; edits go to that owner.
+- `src/course/wiData.ts` has the documents and shared checks; `wordi.course.test.ts` solves every task.
+- The deck's Ctrl + Shift + C / V for formatting is the old shortcut; current Word uses Ctrl + Alt + C / V.
 
 ### PowerPoint editor (`src/ppt`)
 
@@ -202,6 +219,9 @@ npm run build
 - The test checks that each module's fresh-file check message actually translates.
 
 ## Adding a new course (the pattern used for Word and PowerPoint)
+
+For a second course in an app that already has an editor, copy how `wordi` is wired: a `course` id in
+`types.ts`, `index.ts` (`COURSES`, `NUM_LABEL`), `prefetchFor` in `chunks.ts`, and the Sinhala files.
 
 1. Data and checks in `src/course/<app>Data.ts`; modules in `<app>1–6.ts`; a Learner-style
    test in `<app>.course.test.ts`.

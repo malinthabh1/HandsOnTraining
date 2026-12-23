@@ -83,7 +83,7 @@ interface ModuleBase<C> {
   /** Bump when the starting workbook or document changes, so saved copies of the old one are discarded. */
   version: number;
   /** Which course the module belongs to (Basics when left out). */
-  course?: 'advanced' | 'word' | 'ppt' | 'pbi' | 'pa' | 'pc';
+  course?: 'advanced' | 'word' | 'wordi' | 'ppt' | 'pbi' | 'pa' | 'pc';
   learn: LearnSection[];
   tasks: Task<C>[];
 }
@@ -97,7 +97,7 @@ export interface CourseModule extends ModuleBase<CheckCtx> {
 /** A Word module: practice in the document editor. */
 export interface WordModule extends ModuleBase<WordCtx> {
   app: 'word';
-  course: 'word';
+  course: 'word' | 'wordi';
   build(): WordDoc;
 }
 

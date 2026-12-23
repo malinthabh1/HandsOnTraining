@@ -21,7 +21,7 @@ export function prefetchFor(course: string | undefined) {
   idle(() => {
     const quiet = (p: Promise<unknown>) => p.catch(() => undefined);
     quiet(loadModulePage());
-    if (course === 'word') quiet(loadWordEditor());
+    if (course === 'word' || course === 'wordi') quiet(loadWordEditor());
     else if (course === 'ppt') quiet(loadPptEditor());
     else if (course === 'pbi') quiet(loadPbiEditor());
     else if (course === 'pa') quiet(loadPaEditor());

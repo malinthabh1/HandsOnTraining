@@ -1,6 +1,6 @@
 import { lazy, Suspense, useEffect, useState } from 'react';
 import { loadModulePage, prefetchFor } from './chunks';
-import { COURSES, moduleById } from './course';
+import { COURSES, moduleById, numLabel } from './course';
 import { localize } from './i18n/course';
 import { fill, useLang } from './i18n/lang';
 import { UI_SI } from './i18n/ui-si';
@@ -32,7 +32,7 @@ export default function App() {
     const tr = (en: string) => (lang === 'si' ? (UI_SI[en] ?? en) : en);
     const m = mod && localize(mod, lang);
     document.title = m?.available
-      ? fill(tr(m.course === 'advanced' ? 'Advanced {n}: {title} · Knowvia' : m.course === 'word' ? 'Word {n}: {title} · Knowvia' : m.course === 'ppt' ? 'PowerPoint {n}: {title} · Knowvia' : m.course === 'pbi' ? 'Power BI {n}: {title} · Knowvia' : m.course === 'pa' ? 'Power Apps {n}: {title} · Knowvia' : m.course === 'pc' ? 'Computer {n}: {title} · Knowvia' : 'Module {n}: {title} · Knowvia'), { n: m.num, title: m.title })
+      ? fill(tr(`${numLabel(m)}: {title} · Knowvia`), { n: m.num, title: m.title })
       : course
         ? `${tr(course.title)} · Knowvia`
         : `Knowvia · ${tr('Hands-on practice for Microsoft Office')}`;

@@ -28,7 +28,7 @@ export function NavPane({
   onClose,
   focusSearch,
 }: {
-  heads: { text: string; level: 1 | 2; index: number }[];
+  heads: { text: string; level: 1 | 2; index: number; num?: string }[];
   tab: 'headings' | 'results';
   setTab: (t: 'headings' | 'results') => void;
   query: string;
@@ -107,6 +107,7 @@ export function NavPane({
               >
                 <button type="button" onClick={() => onPick(h.index)} title={`${h.text}\nClick to go there. Drag onto another heading to move this section above it.`}>
                   <ReOrderDotsVerticalRegular className="wd-grip" aria-hidden />
+                  {h.num ? `${h.num} ` : ''}
                   {h.text}
                 </button>
               </li>

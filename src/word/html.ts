@@ -2,7 +2,7 @@
  * Document model ⇄ HTML for the editable page. Styles map to tags (Title h1, Heading 1 h2,
  * Heading 2 h3, Normal p) so the browser's own editing commands keep working on them.
  */
-import { PICTURES, tidyRuns, type Align, type Block, type CellData, type Para, type Run, type Style, type TableBlock, type TocBlock } from './model';
+import { PICTURES, tidyRuns, type Align, type Block, type BreakBlock, type CellData, type FieldKind, type Para, type Run, type Style, type TableBlock, type TocBlock } from './model';
 
 const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
@@ -13,9 +13,14 @@ const STYLE_SIZE: Record<Style, number> = { Normal: 11, Title: 26, 'Heading 1': 
 
 /* ------------------------------------------------------------------ to HTML */
 
-export function runsHtml(runs: Run[], fields?: { page: number; pages: number }): string {
+/** A desktop-app field. Its result, or its code in Alt + F9 view, is drawn by the editor from the data attributes. */
+const fieldHtml = (r: Run) =>
+  `<span class="fld f-${r.field}" contenteditable="false" data-field="${r.field}" data-arg="${esc(r.arg ?? '')}" data-val="${esc(r.t)}"${r.b ? ' data-b="1"' : ''}>${esc(r.t) || '&#8203;'}</span>`;
+
+export function runsHtml(runs: Run[], fields?: { page: number | string; pages: number }): string {
   return runs
     .map((r) => {
+      if (r.field && r.field !== 'page' && r.field !== 'pages') return fieldHtml(r);
       if (r.field) return `<span class="fld" contenteditable="false" data-field="${r.field}">${fields ? (r.field === 'page' ? fields.page : fields.pages) : '#'}</span>`;
       let h = esc(r.t).replace(/\n/g, '<br>');
       if (r.u) h = `<u>${h}</u>`;
@@ -75,15 +80,21 @@ function listHtml(items: Para[], i: number, level: number): { html: string; next
 function tableHtml(t: TableBlock): string {
   const cls = ['wt', `t-${t.tstyle}`, t.header ? 'hdr' : '', t.banded ? 'band' : ''].filter(Boolean).join(' ');
   const rows = t.rows.map((r) => `<tr>${r.map((c) => `<td${c.align && c.align !== 'left' ? ` style="text-align:${c.align}"` : ''}>${inner(c.runs)}</td>`).join('')}</tr>`).join('');
-  return `<table class="${cls}"${t.repeat ? ' data-repeat="1"' : ''}><tbody>${rows}</tbody></table>`;
+  return `<table class="${cls}"${t.repeat ? ' data-repeat="1"' : ''}${t.noBreak ? ' data-nobreak="1"' : ''}${t.fit ? ' data-fit="1"' : ''}><tbody>${rows}</tbody></table>`;
 }
 
 export function tocHtml(t: TocBlock): string {
   const body = t.entries.length
-    ? t.entries.map((e) => `<div class="toc-e l${e.level}"><span class="toc-t">${esc(e.text)}</span><span class="toc-dots"></span><span class="toc-p">${e.page}</span></div>`).join('')
-    : '<div class="toc-empty">No headings found. Apply Heading 1 or Heading 2 styles, then update the table.</div>';
-  return `<div class="toc" contenteditable="false" data-toc="${esc(JSON.stringify(t.entries))}"><div class="toc-h"><span>Contents</span><button type="button" class="toc-upd" tabindex="-1">Update Table</button></div>${body}</div>`;
+    ? t.entries.map((e) => `<div class="toc-e l${e.level}">${e.num ? `<span class="toc-n">${e.num}</span>` : ''}<span class="toc-t">${esc(e.text)}</span><span class="toc-dots"></span><span class="toc-p">${e.label ?? e.page}</span></div>`).join('')
+    : t.of
+      ? `<div class="toc-empty">No captions found. Add captions with References &gt; Insert Caption, then update the table.</div>`
+      : '<div class="toc-empty">No headings found. Apply Heading 1 or Heading 2 styles, then update the table.</div>';
+  return `<div class="toc" contenteditable="false" data-toc="${esc(JSON.stringify(t.entries))}"${t.of ? ` data-of="${t.of}"` : ''}${t.levels ? ` data-levels="${t.levels}"` : ''}><div class="toc-h"><span>${t.of ? `List of ${t.of.toLowerCase()}s` : 'Contents'}</span><button type="button" class="toc-upd" tabindex="-1">Update Table</button></div>${body}</div>`;
 }
+
+const BREAK_LABEL = { next: 'Section Break (Next Page)', cont: 'Section Break (Continuous)', col: 'Column Break' };
+export const breakHtml = (b: BreakBlock) =>
+  b.sb ? `<hr class="pb sb" contenteditable="false" data-sb="${b.sb}" data-l="${BREAK_LABEL[b.sb]}"${b.sec ? ` data-sec="${esc(JSON.stringify(b.sec))}"` : ''}>` : '<hr class="pb" contenteditable="false">';
 
 export function blocksHtml(blocks: Block[]): string {
   let html = '';
@@ -100,12 +111,12 @@ export function blocksHtml(blocks: Block[]): string {
       }
       continue;
     }
-    if (b.k === 'p') html += `<${TAG[b.style]}${paraCss(b)}>${inner(b.runs)}</${TAG[b.style]}>`;
-    else if (b.k === 'pb') html += '<hr class="pb" contenteditable="false">';
+    if (b.k === 'p') html += `<${TAG[b.style]}${b.cs ? ` data-cs="${esc(b.cs)}"` : ''}${paraCss(b)}>${inner(b.runs)}</${TAG[b.style]}>`;
+    else if (b.k === 'pb') html += breakHtml(b);
     else if (b.k === 'table') html += tableHtml(b);
     else if (b.k === 'img') {
       const pic = PICTURES[b.pic];
-      html += `<p class="pic-p wrap-${b.wrap}" contenteditable="false"><img src="${pic?.src ?? ''}" data-pic="${esc(b.pic)}" data-wrap="${b.wrap}" data-w="${b.w}" alt="${esc(b.alt)}" style="width:${b.w}%" draggable="false"></p>`;
+      html += `<p class="pic-p wrap-${b.wrap}${b.pos ? ` pos-${b.pos}` : ''}" contenteditable="false"><img src="${pic?.src ?? ''}" data-pic="${esc(b.pic)}" data-wrap="${b.wrap}" data-w="${b.w}"${b.pos ? ` data-pos="${b.pos}"` : ''}${b.lock ? ' data-lock="1"' : ''} alt="${esc(b.alt)}" style="width:${b.w}%" draggable="false"></p>`;
     } else if (b.k === 'toc') html += tocHtml(b);
     i++;
   }
@@ -205,7 +216,12 @@ export function runsFrom(el: Node, style: Style = 'Normal'): Run[] {
     }
     if (tag === 'UL' || tag === 'OL' || tag === 'TABLE' || tag === 'IMG' || tag === 'HR' || tag === 'STYLE' || tag === 'SCRIPT') return;
     if (n.classList.contains('fld')) {
-      const field = n.dataset.field === 'pages' ? 'pages' : 'page';
+      const kind = n.dataset.field as FieldKind;
+      if (kind !== 'page' && kind !== 'pages') {
+        out.push({ t: n.dataset.val ?? '', field: kind, ...(n.dataset.arg ? { arg: n.dataset.arg } : {}), ...(n.dataset.b || f.b ? { b: true } : {}) });
+        return;
+      }
+      const field = kind;
       out.push({ t: '', field });
       return;
     }
@@ -245,6 +261,7 @@ function paraFrom(el: HTMLElement, style: Style, list?: Para['list']): Para {
     if (steps >= 0.5) p.indent = Math.round(steps);
   }
   if (list) p.list = list;
+  if (el.dataset.cs) p.cs = el.dataset.cs;
   return p;
 }
 
@@ -274,7 +291,7 @@ function tableFrom(el: HTMLTableElement): TableBlock {
   );
   const cls = el.classList;
   const tstyle = cls.contains('t-plain') ? 'plain' : cls.contains('t-accent') ? 'accent' : 'grid';
-  return { k: 'table', rows, header: cls.contains('hdr'), banded: cls.contains('band'), tstyle, ...(el.dataset.repeat ? { repeat: true } : {}) };
+  return { k: 'table', rows, header: cls.contains('hdr'), banded: cls.contains('band'), tstyle, ...(el.dataset.repeat ? { repeat: true } : {}), ...(el.dataset.nobreak ? { noBreak: true } : {}), ...(el.dataset.fit ? { fit: true } : {}) };
 }
 
 /** Read the editable page back into blocks. */
@@ -288,7 +305,16 @@ export function blocksFrom(root: HTMLElement): Block[] {
     }
     if (!(n instanceof HTMLElement)) return;
     const tag = n.tagName;
-    if (tag === 'HR') return void out.push({ k: 'pb' });
+    if (tag === 'HR') {
+      const sb = n.dataset.sb as BreakBlock['sb'];
+      let sec: BreakBlock['sec'];
+      try {
+        sec = n.dataset.sec ? JSON.parse(n.dataset.sec) : undefined;
+      } catch {
+        sec = undefined;
+      }
+      return void out.push({ k: 'pb', ...(sb ? { sb } : {}), ...(sec ? { sec } : {}) });
+    }
     if (tag === 'UL' || tag === 'OL') return listFrom(n, 0, out);
     if (tag === 'TABLE') return void out.push(tableFrom(n as HTMLTableElement));
     if (n.classList.contains('toc')) {
@@ -298,12 +324,12 @@ export function blocksFrom(root: HTMLElement): Block[] {
       } catch {
         entries = [];
       }
-      return void out.push({ k: 'toc', entries });
+      return void out.push({ k: 'toc', entries, ...(n.dataset.of ? { of: n.dataset.of as 'Table' } : {}), ...(n.dataset.levels ? { levels: Number(n.dataset.levels) as 1 } : {}) });
     }
     const img = n.tagName === 'IMG' ? (n as HTMLImageElement) : n.querySelector('img');
     if (img && (n.classList.contains('pic-p') || n.tagName === 'IMG' || !(n.textContent ?? '').trim())) {
       const wrap = img.dataset.wrap === 'square' || img.dataset.wrap === 'topBottom' ? img.dataset.wrap : 'inline';
-      return void out.push({ k: 'img', pic: img.dataset.pic ?? 'factory', alt: img.getAttribute('alt') ?? '', wrap, w: Number(img.dataset.w) || 50 });
+      return void out.push({ k: 'img', pic: img.dataset.pic ?? 'factory', alt: img.getAttribute('alt') ?? '', wrap, w: Number(img.dataset.w) || 50, ...(img.dataset.pos ? { pos: img.dataset.pos as 'left' } : {}), ...(img.dataset.lock ? { lock: true } : {}) });
     }
     if (tag === 'BR') return;
     const style = STYLE_OF[tag] ?? 'Normal';

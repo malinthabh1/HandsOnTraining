@@ -1,6 +1,6 @@
 # Knowvia (Excel Practice Lab)
 
-Hands-on practice for the **Computer Basics**, **Excel Basics**, **Excel Advanced**, **Word Basics**, **PowerPoint Basics**,
+Hands-on practice for the **Computer Basics**, **Excel Basics**, **Excel Advanced**, **Word Basics**, **Word Intermediate**, **PowerPoint Basics**,
 **Power BI Basics** and **Power Apps Basics** digital trainings. Learners work on a Windows 11-style desktop, in a spreadsheet grid, a
 Word-style document, a slide deck, a Power BI Desktop-style report or a Power Apps Studio-style app in the
 browser; every task checks itself
@@ -10,11 +10,12 @@ and explains what went wrong. English and Sinhala.
 - **Excel Basics** (7 modules): from moving around the grid to a finished report
 - **Excel Advanced** (6 modules): structured data, dynamic arrays, PivotTables, dashboards and automation
 - **Word Basics** (5 modules and a final project): typing, styles, tables and pictures, review and sharing
+- **Word Intermediate** (5 modules and a final project): custom styles, long documents, fields and forms, mail merge, review and macros
 - **PowerPoint Basics** (6 modules): slides, layouts, design, animation, presenting and sharing
 - **Power BI Basics** (6 modules and a final project): Power Query, the data model, DAX measures, visuals, publishing and sharing
 - **Power Apps Basics** (6 modules and a final project): a SharePoint list, screens and controls, Power Fx, testing, publishing and sharing
 
-The home page (`#/`) lists the courses; each course has its own page (`#/pc`, `#/basics`, `#/advanced`, `#/word`, `#/ppt`, `#/pbi`, `#/pa`).
+The home page (`#/`) lists the courses; each course has its own page (`#/pc`, `#/basics`, `#/advanced`, `#/word`, `#/wordi`, `#/ppt`, `#/pbi`, `#/pa`).
 
 No backend: progress and practice sheets are saved in the browser (localStorage). Learners can
 export/import a progress file from the home page to move devices or send it to a trainer.
@@ -47,7 +48,7 @@ The app uses hash URLs (`#/m1`), so refreshing any page works on Pages.
 |---|---|
 | `src/engine` | Spreadsheet engine with no dependencies: formula parser and evaluator, input parsing and number formats, AutoFill series, Flash Fill pattern learning, Ctrl + Arrow navigation |
 | `src/grid` | The grid UI: selection, editing, fill handle, clipboard, Name Box, formula bar, status bar, sheet tabs |
-| `src/word` | The Word practice editor: document model, page (contentEditable), ribbon, dialogs and panes (Navigation, Comments, Editor, Accessibility) |
+| `src/word` | The Word practice editor: document model, page (contentEditable), ribbon, dialogs and panes (Navigation, Comments, Editor, Accessibility), plus the desktop-only tools for the intermediate course |
 | `src/ppt` | The PowerPoint practice editor: slides, layouts, ribbon, Slide Show |
 | `src/pbi` | The Power BI practice: Desktop (Report, Table, Model and DAX query views), Power Query Editor, a small DAX engine and a simulated Power BI service |
 | `src/pa` | The Power Apps practice: Studio (tree view, formula bar, canvas, properties, App checker, Preview), a small Power Fx engine and a simulated SharePoint list |
@@ -64,7 +65,7 @@ values, formulas, formats and selection (`ctx.sheet('Name')`) plus a log of what
 (`ctx.log`: key combos, Name Box jumps, how cells were edited, such as `autofill`, `flashfill` or `ctrlEnter`).
 Bump `version` when you change a starting workbook so learners' saved copies of the old one are discarded.
 
-Word modules (`src/course/word*.ts`) work the same way: `build()` returns a document, and `check(ctx)` reads
+Word modules (`src/course/word*.ts` and `wi*.ts`) work the same way: `build()` returns a document, and `check(ctx)` reads
 the document model (`ctx.doc`) and a log of commands, keys and selections (`ctx.log`).
 
 Power BI modules (`src/course/pbi*.ts`) build a `.pbix`-like file (`buildPbix(stage)` in `pbiData.ts`);
