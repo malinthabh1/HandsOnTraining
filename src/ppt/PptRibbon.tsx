@@ -448,7 +448,11 @@ export default function PptRibbon({ s, run, title, tab, setTab }: { s: PState; r
               label="Effect Options"
               big={!compact}
               tip={'Effect Options\nBy Paragraph shows bullets one at a time.'}
-              items={[
+              items={one?.chart ? [
+                { label: 'Chart Animation', heading: true },
+                { label: 'As One Object', checked: !!a && !a.byCat, disabled: !a, onClick: () => run('byCat', 'off') },
+                { label: 'By Category', checked: !!a?.byCat, disabled: !a, onClick: () => run('byCat', 'on') },
+              ] : [
                 { label: 'Sequence', heading: true },
                 { label: 'As One Object', checked: !!a && !a.byPara, disabled: !a, onClick: () => run('byPara', 'off') },
                 { label: 'By Paragraph', checked: !!a?.byPara, disabled: !a || !textish, onClick: () => run('byPara', 'on') },
@@ -515,7 +519,7 @@ export default function PptRibbon({ s, run, title, tab, setTab }: { s: PState; r
             {B('Text Box', <TextboxRegular />, 'Text Box', 'textbox')}
           </Group>
           <Group name="Shape Styles">
-            <ColorBtn icon={<ColorFillRegular />} label="Shape Fill" tip="Shape Fill" colors={desk ? [...new Set([...palette(s.deck), ...FILLS])] : FILLS} initial="#156082" noneLabel="No Fill" apply={(c) => run('fill', c ?? '')} />
+            <ColorBtn text icon={<ColorFillRegular />} label="Shape Fill" tip="Shape Fill" colors={desk ? [...new Set([...palette(s.deck), ...FILLS])] : FILLS} initial="#156082" noneLabel="No Fill" apply={(c) => run('fill', c ?? '')} />
           </Group>
           <Group name="Arrange">
             {arrange}

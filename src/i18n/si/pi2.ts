@@ -74,7 +74,7 @@ const pi2: ModuleSi = {
       title: 'සියල්ලට අළු, අදහසට එක් වර්ණයක්',
       steps: [
         'Chart එක select කරන්න. **Format › Shape Fill**: අළු.',
-        '**L02** bar එක පමණක් select වන සේ එය click කර, **තැඹිලි** පාට කරන්න.',
+        '**L02** bar එක සෙමින් දෙවරක් click කරන්න: පළමු click එක සියලු bars select කරයි, දෙවැන්න එය පමණක්. එය **තැඹිලි** පාට කරන්න.',
         '**Chart Design**: **Data Labels** on කරන්න, **Gridlines**, **Legend** සහ **Value Axis** off කරන්න.',
       ],
       hints: ['සියලු bars ද එක් bar එකක්ද select වී ඇතැයි Format tab එක කියයි.', 'Chart title එකද off කරන්න: slide මාතෘකාව එය කියයි.'],

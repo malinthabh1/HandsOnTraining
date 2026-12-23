@@ -168,7 +168,7 @@ const pi2: PptModule = {
       title: 'Grey for all, one colour for the point',
       steps: [
         'Select the chart. **Format › Shape Fill**: grey.',
-        'Click the **L02** bar, so only that bar is selected, and fill it **orange**.',
+        'Click the **L02** bar twice, slowly: the first click selects all the bars, the second only that one. Fill it **orange**.',
         '**Chart Design**: turn **Data Labels** on, and **Gridlines**, **Legend** and **Value Axis** off.',
       ],
       hints: ['The Format tab says whether all the bars or one bar is selected.', 'Turn the chart title off too: the slide title says it.'],

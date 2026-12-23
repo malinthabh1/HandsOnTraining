@@ -1,3 +1,4 @@
+import { baseSize, paraText } from '../ppt/model';
 import type { Deck } from '../ppt/model';
 import type { PptCtx } from '../ppt/ctx';
 import { ACTION, at, bullets, desk, did, no, only, pcmds, pctChart, shows, withSections, yes } from './piData';
@@ -177,7 +178,14 @@ const pi4: PptModule = {
         const s = deck.slides.find((x) => x.objs.some((o) => o.kind === 'cameo'));
         if (!s) return no('Insert a Cameo on the title slide.');
         const c = s.objs.find((o) => o.kind === 'cameo')!;
-        const hit = s.objs.some((o) => o !== c && (o.paras ?? []).some((p) => p.runs.some((r) => r.t.trim())) && o.kind !== 'title' && o.kind !== 'subtitle' && c.x < o.x + o.w && o.x < c.x + c.w && c.y < o.y + o.h && o.y < c.y + c.h);
+        const hit = s.objs.some((o) => {
+          const len = Math.max(0, ...(o.paras ?? []).map((p) => paraText(p).trim().length));
+          if (o === c || !len) return false;
+          // The title boxes are wider than their centred text, so go by the text.
+          const w = o.kind === 'title' || o.kind === 'subtitle' ? Math.min(o.w, ((len * baseSize(o, 0, s.layout) * 0.55) / (deck.size === '4:3' ? 720 : 960)) * 100) : o.w;
+          const x = o.x + (o.w - w) / 2;
+          return c.x < x + w && x < c.x + c.w && c.y < o.y + o.h && o.y < c.y + c.h;
+        });
         return hit ? no('The camera covers text. Drag it to a free corner.') : yes;
       },
     },

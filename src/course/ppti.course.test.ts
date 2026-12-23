@@ -6,6 +6,7 @@ import {
   BRAND,
   chartFromRows,
   fillChart,
+  fontsUsed,
   insertLayout,
   intoMaster,
   layoutUsed,
@@ -203,6 +204,23 @@ describe('the desktop-app model', () => {
     expect(x('Issues and actions')).toBe(14);
     expect(out.inMaster).toBeUndefined();
   });
+  it('layouts and slides follow the master: places and text format', () => {
+    const d = withMaster(mod('pi1').build());
+    const v = intoMaster(d);
+    const next = { ...v, slides: v.slides.map((s, i) => (i ? s : { ...s, objs: s.objs.map((o) => (o.kind === 'title' ? { ...o, y: 9, paras: [{ ...o.paras![0], runs: o.paras![0].runs.map((r) => ({ ...r, b: true })) }] } : o)) })) };
+    const out = outOfMaster(next, d);
+    const title = (s: Slide) => s.objs.find((o) => o.kind === 'title')!;
+    expect(title(out.master!.find((s) => s.layout === 'Title and Content')!).y).toBe(9);
+    expect(title(at(out, 'Summary')!).y).toBe(9);
+    expect(title(at(out, 'Summary')!).paras![0].runs.every((r) => r.b)).toBe(true);
+    // The Title Slide layout has its title somewhere else: only the format follows.
+    expect(title(out.slides[0]).y).toBe(24);
+    expect(title(out.slides[0]).paras![0].runs[0].b).toBe(true);
+  });
+  it('Replace Fonts changes a theme font too', () => {
+    const d = { ...mod('pi1').build(), fonts: { ...BRAND.fonts } };
+    expect(fontsUsed(replaceFont(d, 'Georgia', 'Calibri'))).not.toContain('Georgia');
+  });
   it('keeps sections together when slides and sections move', () => {
     const d = mod('pi4').build();
     expect(secRows(d).map((r) => r.name)).toEqual(['Default Section', 'Results', 'Issues', 'Plan']);
@@ -399,6 +417,8 @@ describe('module 4', () => {
     l.cur = l.deck.slides[0].id;
     l.run('cameo');
     l.ok('cameo');
+    l.obj(/Line Performance/, (o) => o.kind === 'cameo', (o) => ({ ...o, x: 40, y: 28 }));
+    l.no('cameo', /covers text/);
     l.cmd('video-export', '1080p|no');
     l.no('export', /Recorded Timings/);
     l.cmd('video-export', '1080p|yes');

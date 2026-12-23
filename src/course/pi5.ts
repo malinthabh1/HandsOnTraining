@@ -17,7 +17,7 @@ const DEFECT = 'Defect rate fell to 1.8%';
 const NEXT = 'What we do next';
 
 /** The whole deck played from the first slide to the end. */
-export const fullRun = (ctx: PptCtx) => shows(ctx.log).some((r) => r[0].action === 'start' && r[0].detail === 'beginning' && r.some((e) => e.action === 'finished' && Number(e.detail) >= Math.min(4, ctx.deck.slides.filter((s) => !s.hidden).length)));
+export const fullRun = (ctx: PptCtx) => shows(ctx.log).some((r) => r[0].action === 'start' && r[0].detail === 'beginning' && r.some((e) => e.action === 'finished' && Number(e.detail) >= ctx.deck.slides.filter((s) => !s.hidden).length));
 
 export function checkA11y(d: Deck): CheckResult {
   const e = accessibilityIssues(d).filter((i) => i.kind === 'error');
@@ -100,7 +100,7 @@ const pi5: PptModule = {
       id: 'comment',
       title: 'Answer a comment',
       steps: ['Open **Review › Show Comments**. Kasun asks about the L02 figure.', 'Reply and mention Kasun: `@Kasun Perera Yes, 6.5 hours is right.`', '**Resolve** the thread.'],
-      hints: ['Type @ and choose a name.'],
+      hints: ['Click the comment first: the Reply box appears under it. Type @ and choose a name.'],
       success: 'Kasun gets a message, and the question is closed.',
       check: ({ deck }) => {
         const c = deck.comments.find((x) => x.author === 'Kasun Perera');
@@ -167,7 +167,7 @@ const pi5: PptModule = {
       id: 'polish',
       title: 'Fonts, layout and file size',
       steps: ['**Replace Fonts**: Arial becomes **Calibri**.', 'Reset the slide **Issues and actions**.', 'Select a picture, then **Compress Pictures** for all pictures: **Web** or **E-mail**.'],
-      hints: ['File › Info: Compress Media shows the file size.', 'Untick Apply only to this picture.'],
+      hints: ['If the file is still too big, compress all the pictures for E-mail.', 'Untick Apply only to this picture.'],
       success: 'One look, and a file that fits in an e-mail.',
       check: (ctx) => checkPolish(ctx),
     },

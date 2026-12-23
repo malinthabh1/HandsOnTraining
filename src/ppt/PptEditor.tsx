@@ -196,6 +196,9 @@ const inSel = (c: CellSel | null, id: string, r: number, k: number) =>
 
 /* -------------------------------------------------------------------- editor */
 
+/** The object on the slide under the pointer, for clicks that land on a guide. */
+const objUnder = (e: { clientX: number; clientY: number }) => document.elementsFromPoint(e.clientX, e.clientY).find((x) => !x.classList.contains('pq-guide') && x.closest('[data-obj]'));
+
 export default function PptEditor({ deck: real, onChange, onEvent, onUndo, onRedo, canUndo, canRedo, ribbonHost, title }: Props) {
   const lang = useLang();
   const [view, setView] = useState<View>('normal');
@@ -240,7 +243,9 @@ export default function PptEditor({ deck: real, onChange, onEvent, onUndo, onRed
   const [txt, setTxt] = useState({ bold: false, italic: false, underline: false, font: '', size: 18, align: 'left' as TAlign });
   const [preview, setPreview] = useState(0);
   /* desktop app */
+  /** In a chart: 'all' after the first click on a bar, then "series,category" for one bar */
   const [point, setPoint] = useState<string | null>(null);
+  const bar = point === 'all' ? null : point;
   const [plusShow, setPlusShow] = useState<null | (ShowOpts & { id: number })>(null);
   const [recFrom, setRecFrom] = useState<number | null>(null);
   const [animPaint, setAnimPaint] = useState<null | { anim?: Anim }>(null);
@@ -252,9 +257,10 @@ export default function PptEditor({ deck: real, onChange, onEvent, onUndo, onRed
   const curIdx = Math.max(0, deck.slides.findIndex((s) => s.id === curId));
   const cur: Slide | undefined = deck.slides[curIdx];
   const curIdxRef = useRef(curIdx);
-  curIdxRef.current = curIdx;
+  // The slide can be gone after an undo: then the one before it is opened.
+  if (deck.slides[curIdx]?.id === curId) curIdxRef.current = curIdx;
   useEffect(() => {
-    if (!deck.slides.some((s) => s.id === curId) && deck.slides.length) setCurId(deck.slides[Math.min(curIdxRef.current, deck.slides.length - 1)].id);
+    if (!deck.slides.some((s) => s.id === curId) && deck.slides.length) setCurId(deck.slides[Math.max(0, Math.min(curIdxRef.current - 1, deck.slides.length - 1))].id);
   }, [deck.slides, curId]);
   // Keep the current slide in view in the list, for example after a Summary Zoom is added above it.
   useEffect(() => {
@@ -1071,8 +1077,8 @@ export default function PptEditor({ deck: real, onChange, onEvent, onUndo, onRed
       }
       case 'fill':
         if (selObjs.length === 1 && selObjs[0].chart) {
-          editObjs(sel, (o) => ({ ...o, chart: fillChart(o.chart!, arg || undefined, point ?? undefined) }));
-          return cmd('chartFill', `${point ?? 'all'}|${arg}`);
+          editObjs(sel, (o) => ({ ...o, chart: fillChart(o.chart!, arg || undefined, bar ?? undefined) }));
+          return cmd('chartFill', `${bar ?? 'all'}|${arg}`);
         }
         if (!selObjs.length) return say('Select a shape or icon first.');
         editObjs(sel, (o) => (o.kind === 'shape' || o.kind === 'icon' ? { ...o, fill: arg || (o.kind === 'icon' ? '#000000' : undefined) } : o));
@@ -1515,7 +1521,7 @@ export default function PptEditor({ deck: real, onChange, onEvent, onUndo, onRed
     notes: notesOpen,
     view,
     slide: cur?.id,
-    point,
+    point: bar,
     animPainter: !!animPaint,
   };
   const ribbon = <PptRibbon s={state} run={run} title={title} tab={tab} setTab={setTab} />;
@@ -1580,7 +1586,7 @@ export default function PptEditor({ deck: real, onChange, onEvent, onUndo, onRed
                   </tbody>
                 </table>
               ) : o.kind === 'chart' ? (
-                <ChartView o={o} deck={deck} pt={isSel ? point : null} onPick={isSel ? setPoint : undefined} />
+                <ChartView o={o} deck={deck} pt={isSel ? point : null} onPick={isSel ? (p) => setPoint((was) => (was ? p : 'all')) : undefined} />
               ) : (
                 <ObjBody o={o} slide={cur} deck={deck} />
               )}
@@ -1634,9 +1640,16 @@ export default function PptEditor({ deck: real, onChange, onEvent, onUndo, onRed
               className={`pq-guide ${ax}`}
               style={ax === 'v' ? { left: `${at}%` } : { top: `${at}%` }}
               title="Guide: drag to move, Ctrl + drag to add another"
+              onDoubleClick={(e) => {
+                const under = objUnder(e);
+                if (under) (e.stopPropagation(), under.dispatchEvent(new MouseEvent('dblclick', e.nativeEvent)));
+              }}
               onPointerDown={(e) => {
                 e.stopPropagation();
                 e.preventDefault();
+                // An object under the guide wins, as in PowerPoint.
+                const under = objUnder(e);
+                if (under) return void under.dispatchEvent(new PointerEvent('pointerdown', e.nativeEvent));
                 const r = stageRef.current!.getBoundingClientRect();
                 const g = deckRef.current.guides!;
                 const extra = e.ctrlKey;
@@ -1775,7 +1788,7 @@ export default function PptEditor({ deck: real, onChange, onEvent, onUndo, onRed
                 const w = 34;
                 const h = (((w / 100) * W * 180) / 320 / SLIDE_H) * 100;
                 addObjs([{ id: newId(), kind: 'pic', pic: ids[0], x: 50 - w / 2, y: 50 - h / 2, w, h, alt: '' }], 'picture');
-              } else addObjs(ids.map((id, i) => ({ id: newId(), kind: 'icon', pic: id, x: 30 + i * 10, y: 40, w: 7, h: sq(7), fill: '#000000', alt: '' })), 'icon');
+              } else addObjs(ids.map((id, i) => ({ id: newId(), kind: 'icon', pic: id, x: 30 + i * 8, y: 40, w: 5, h: sq(5), fill: '#000000', alt: '' })), 'icon');
             }}
           />
         );
@@ -1961,7 +1974,7 @@ export default function PptEditor({ deck: real, onChange, onEvent, onUndo, onRed
         <button type="button" className="wd-sb-btn" onClick={() => run('accessibility')} title="Check Accessibility">
           {errors.length ? 'Accessibility: Investigate' : 'Accessibility: Good to go'}
         </button>
-        {msg && <span className="msg">{msgIn(lang, msg)}</span>}
+        {msg && <span className="msg" title={msgIn(lang, msg)}>{msgIn(lang, msg)}</span>}
         <span className="pp-sb-right">
           <button type="button" className={`wd-sb-btn ${notesOpen ? 'on' : ''}`} aria-pressed={notesOpen} onClick={() => run('notes')} title="Notes">
             Notes

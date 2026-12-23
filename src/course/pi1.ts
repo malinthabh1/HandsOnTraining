@@ -74,7 +74,7 @@ const pi1: PptModule = {
       id: 'logo',
       title: 'Put the logo on the master',
       steps: ['**View › Slide Master**, then click the **top slide** in the list.', '**Insert › Pictures**, then **Company logo**.', 'Make it small and drag it into a corner.'],
-      hints: ['Drag a corner handle to resize it.', 'The top right corner is free on every layout.'],
+      hints: ['Drag a corner handle to resize it.', 'Click a few layouts to check that the logo covers no text.'],
       success: 'One logo, on every slide, and nobody can move it by accident.',
       check: checkLogo,
     },

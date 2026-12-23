@@ -319,9 +319,12 @@ function ColorBtn({
   apply,
   tip,
   noneLabel,
+  text,
 }: {
   icon: React.ReactNode;
   label: string;
+  /** Show the label beside the icon */
+  text?: boolean;
   colors: string[];
   initial: string;
   apply: (c: string | null) => void;
@@ -345,6 +348,7 @@ function ColorBtn({
           {icon}
           <span className="rb-swatch" style={{ background: color }} />
         </span>
+        {text && <span>{label}</span>}
       </button>
       <button
         type="button"

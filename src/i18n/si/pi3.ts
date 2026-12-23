@@ -84,8 +84,8 @@ const pi3: ModuleSi = {
     },
     chartanim: {
       title: 'Chart එක bar එකින් bar එක පෙන්වන්න',
-      steps: ['**L02 missed target by 9.5%** හි chart එකට **Fade** animation එක දෙන්න.', 'Animations tab එකේ **By Category** tick කරන්න.'],
-      hints: ['Chart එක select කළ විට By Category පෙනේ.'],
+      steps: ['**L02 missed target by 9.5%** හි chart එකට **Fade** animation එක දෙන්න.', '**Animations › Effect Options › By Category**.'],
+      hints: ['මුලින්ම chart එක select කර animation එක තෝරන්න.'],
       success: 'එක් වරකට එක් line එකක් ගැන කතා කළ හැක.',
     },
     zoom: {

@@ -209,14 +209,9 @@ export function PlusGroups({ tab, s, run, big }: { tab: string; s: PState; run: 
           </Group>
           <Group name="Time">
             <Col>
-              {num('Duration', a?.dur ?? 0.5, 'animDur', 30, !a)}
+              {num('Duration', a?.effect === 'Appear' ? 0 : (a?.dur ?? 0.5), 'animDur', 30, !a || a.effect === 'Appear')}
               {num('Delay', a?.delay ?? 0, 'animDelay', 30, !a)}
             </Col>
-            {one?.chart && (
-              <Col>
-                {check('By Category', !!a?.byCat, 'byCat', a?.byCat ? 'off' : 'on')}
-              </Col>
-            )}
           </Group>
         </>
       );
@@ -368,7 +363,7 @@ export function PlusGroups({ tab, s, run, big }: { tab: string; s: PState; run: 
             <span className="wx-rec">{s.point ? `Bar: ${one.chart.cats[Number(s.point.split(',')[1])]}` : 'All the bars'}</span>
           </Group>
           <Group name="Shape Styles">
-            <ColorBtn icon={<ColorRegular />} label="Shape Fill" tip={'Shape Fill\nAll the bars, or the one you clicked.'} colors={[...palette(d), '#BFBFBF', '#A6A6A6', '#C00000']} initial="#BFBFBF" apply={(c) => run('fill', c ?? '')} />
+            <ColorBtn text icon={<ColorRegular />} label="Shape Fill" tip={'Shape Fill\nAll the bars, or the one you clicked.'} colors={[...palette(d), '#BFBFBF', '#A6A6A6', '#C00000']} initial="#BFBFBF" apply={(c) => run('fill', c ?? '')} />
           </Group>
           <Group name="Arrange">
             {B('Size & Position', <RulerRegular />, 'Size & Position\nExact numbers in the Format pane.', 'pane', 'format', s.pane === 'format')}

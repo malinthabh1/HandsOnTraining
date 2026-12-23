@@ -83,7 +83,7 @@ const p3: ModuleSi = {
         'ඒවාට theme වර්ණයක් දෙන්න: **Graphics Format › Graphics Fill**.',
         'තුනම select කර (Shift + click) **Arrange › Align › Align Left** click කරන්න.',
       ],
-      hints: ['අලුත් icons slide එකේ මැද එකක් අසල එකක් ලෙස දිස්වේ.', 'Ctrl + D select කළ icon එකක් duplicate කරයි.'],
+      hints: ['අලුත් icons slide එකේ මැද එකක් අසල එකක් ලෙස දිස්වේ.', 'පේළිවලට වඩා ඒවා උස නම්, කුඩා කිරීමට කොනක් drag කරන්න.'],
       success: 'Icons පෙළට සිටින අතර theme එකට ගැළපේ.',
     },
     alt: {

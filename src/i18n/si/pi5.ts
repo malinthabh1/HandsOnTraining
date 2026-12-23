@@ -53,7 +53,7 @@ const pi5: ModuleSi = {
     comment: {
       title: 'Comment එකකට පිළිතුරු දෙන්න',
       steps: ['**Review › Show Comments** විවෘත කරන්න. Kasun L02 සංඛ්‍යාව ගැන අසයි.', 'Reply කර Kasun mention කරන්න: `@Kasun Perera Yes, 6.5 hours is right.`', 'Thread එක **Resolve** කරන්න.'],
-      hints: ['@ type කර නමක් තෝරන්න.'],
+      hints: ['මුලින්ම comment එක click කරන්න: Reply box එක එයට පහළින් පෙනේ. @ type කර නමක් තෝරන්න.'],
       success: 'Kasun ට පණිවිඩයක් ලැබේ, ප්‍රශ්නය අවසන්.',
     },
     reuse: {
@@ -83,7 +83,7 @@ const pi5: ModuleSi = {
     polish: {
       title: 'Fonts, layout සහ file ප්‍රමාණය',
       steps: ['**Replace Fonts**: Arial වෙනුවට **Calibri**.', '**Issues and actions** slide එක Reset කරන්න.', 'පින්තූරයක් select කර, ඉන්පසු සියලු පින්තූර සඳහා **Compress Pictures**: **Web** හෝ **E-mail**.'],
-      hints: ['File › Info: Compress Media file ප්‍රමාණය පෙන්වයි.', 'Apply only to this picture untick කරන්න.'],
+      hints: ['File එක තවමත් විශාල නම්, සියලු පින්තූර E-mail සඳහා compress කරන්න.', 'Apply only to this picture untick කරන්න.'],
       success: 'එකම පෙනුමක්, e-mail එකකට ගැළපෙන file එකක්.',
     },
     inspect: {

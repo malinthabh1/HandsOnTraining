@@ -79,9 +79,54 @@ export const intoMaster = (d: Deck): Deck => ({ ...d, slides: d.master ?? defaul
 
 const same = (a: Slot, b: Slot) => Math.abs(a.x - b.x) + Math.abs(a.y - b.y) + Math.abs(a.w - b.w) + Math.abs(a.h - b.h) < 0.05;
 
+const FORMATS = ['b', 'i', 'u', 'color', 'font', 'size'] as const;
+
+/** A placeholder takes over what changed in the one it follows: its place, and the look of its text. */
+function follow(o: Obj, from: Obj, to: Obj): Obj {
+  // One that someone moved by hand stays where it is, until Reset.
+  const at = same(from, o) ? { ...o, x: to.x, y: to.y, w: to.w, h: to.h } : o;
+  const a = from.paras?.[0];
+  const b = to.paras?.[0];
+  if (!at.paras || !a || !b) return at;
+  const ra = a.runs[0] ?? { t: '' };
+  const rb = b.runs[0] ?? { t: '' };
+  const keys = FORMATS.filter((k) => (ra[k] || undefined) !== (rb[k] || undefined));
+  if (!keys.length && a.align === b.align) return at;
+  return {
+    ...at,
+    paras: at.paras.map((p) => ({
+      ...p,
+      ...(a.align !== b.align && p.align === a.align ? { align: b.align } : {}),
+      // Text with a format of its own keeps it.
+      runs: p.runs.map((r) => ({ ...r, ...Object.fromEntries(keys.filter((k) => (r[k] || undefined) === (ra[k] || undefined)).map((k) => [k, rb[k]])) })),
+    })),
+  };
+}
+
+/** Layouts follow the master (the first sheet) the way slides follow their layout. */
+function followMaster(next: Slide[], was?: Slide[]): Slide[] {
+  const a = was?.[0];
+  const b = next[0];
+  if (!a || !b || a === b || a.id !== b.id) return next;
+  return next.map((s, i) => {
+    if (!i) return s;
+    const taken = new Set<string>();
+    return {
+      ...s,
+      objs: s.objs.map((o) => {
+        const from = isPlaceholder(o) && o.kind !== 'ph' && !o.ph ? a.objs.find((p) => p.kind === o.kind && !taken.has(p.id)) : undefined;
+        const to = from && b.objs.find((p) => p.id === from.id);
+        if (!from || !to || from === to) return o;
+        taken.add(from.id);
+        return follow(o, from, to);
+      }),
+    };
+  });
+}
+
 /** Back to the real deck: slides follow the layouts that changed. */
 export function outOfMaster(v: Deck, real: Deck): Deck {
-  const next = v.slides;
+  const next = followMaster(v.slides, real.master);
   // Header & Footer › Apply to All in master view reaches the slides too.
   const slides = real.slides.map((s0) => {
     const s = v.footer !== real.footer ? { ...s0, footer: v.footer } : s0;
@@ -95,8 +140,7 @@ export function outOfMaster(v: Deck, real: Deck): Deck {
       if (!from) return o;
       taken.add(from.id);
       const to = now.objs.find((p) => p.id === from.id);
-      // A placeholder someone moved by hand stays where it is, until Reset.
-      return to && same(from, o) ? { ...o, x: to.x, y: to.y, w: to.w, h: to.h } : o;
+      return to && to !== from ? follow(o, from, to) : o;
     });
     return { ...s, layout: now.layout, objs };
   });
@@ -175,9 +219,14 @@ export const strayFonts = (d: Deck) => {
   return fontsUsed(d).filter((f) => f !== first(t.head) && f !== first(t.font));
 };
 export function replaceFont(d: Deck, from: string, to: string): Deck {
-  const plain = to === first(themeOf(d).font);
+  // Replacing a theme font changes the theme, so text that follows it changes too.
+  const t = themeOf(d);
+  const [head, body] = [first(t.head), first(t.font)];
+  const fonts = from === head || from === body ? { name: 'Custom', head: from === head ? to : head, body: from === body ? to : body } : d.fonts;
+  const plain = to === (fonts ? first(fonts.body) : body);
   return {
     ...d,
+    ...(fonts ? { fonts } : {}),
     slides: d.slides.map((s) => ({
       ...s,
       objs: s.objs.map((o) =>

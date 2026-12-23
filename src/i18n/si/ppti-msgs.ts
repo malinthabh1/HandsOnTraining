@@ -90,7 +90,9 @@ export const PPTI_MSGS: Record<string, string> = {
   'Select the answer box and give it an entrance animation.': 'පිළිතුරු box එක select කර එයට entrance animation එකක් දෙන්න.',
   'Set the trigger to On Click of the Show answer button.': 'Trigger එක Show answer button එකේ On Click of ලෙස සකසන්න.',
   'Select the chart and pick an entrance animation.': 'Chart එක select කර entrance animation එකක් තෝරන්න.',
-  'Tick By Category on the Animations tab.': 'Animations tab එකේ By Category tick කරන්න.',
+  'Choose Effect Options › By Category on the Animations tab.': 'Animations tab එකේ Effect Options › By Category තෝරන්න.',
+  'The title slide has a tile too. Delete that tile, or undo and untick the title slide.': 'Title slide එකටත් tile එකක් ඇත. එම tile එක මකන්න, නැත්නම් undo කර title slide එක untick කරන්න.',
+  'Give the copy a title of its own, so no two slides have the same title.': 'Slides දෙකකට එකම මාතෘකාව නොවන සේ පිටපතට තමන්ගේම මාතෘකාවක් දෙන්න.',
   'Insert a Summary Zoom with a tile for Results, Issues and Plan.': 'Results, Issues සහ Plan සඳහා tiles සහිත Summary Zoom එකක් ඇතුළු කරන්න.',
   'Give the menu slide a title.': 'Menu slide එකට මාතෘකාවක් දෙන්න.',
   'The backup slide is missing. Undo or reset the deck.': 'Backup slide එක නැත. Undo කරන්න හෝ deck එක reset කරන්න.',
@@ -161,6 +163,11 @@ export const PPTI_MSGS: Record<string, string> = {
 
 /** Status bar messages of the desktop features. */
 export const PPTI_EDITOR_MSGS: Record<string, string> = {
+  'Nothing is recorded yet, so every slide would show for 5 seconds.': 'තවම කිසිවක් record කර නැත, එබැවින් සෑම slide එකක්ම තත්පර 5ක් පෙන්වනු ඇත.',
+  'Practice only: no file was made. PowerPoint saves an MP4 and shows its progress in the status bar.': 'පුහුණුව පමණයි: file එකක් සෑදුවේ නැත. PowerPoint MP4 එකක් save කර එහි ප්‍රගතිය status bar එකේ පෙන්වයි.',
+  'Practice only: PowerPoint opens Word with the slides and notes in a table.': 'පුහුණුව පමණයි: PowerPoint, slides සහ notes table එකක ඇතිව Word විවෘත කරයි.',
+  'Keep the notes if you still have to present. Remove them when the file goes outside the company.': 'ඔබට තවමත් ඉදිරිපත් කිරීමට ඇත්නම් notes තබා ගන්න. File එක සමාගමෙන් පිටතට යන විට ඒවා ඉවත් කරන්න.',
+  'Practice: your microphone and camera are not used.': 'පුහුණුව: ඔබේ microphone එක සහ camera එක භාවිත නොවේ.',
   'Pick a layout below the master first: placeholders are added to layouts.': 'මුලින්ම master එකට පහළින් layout එකක් තෝරන්න: placeholders එක් වන්නේ layouts වලටයි.',
   'Select two shapes first. The first one you click keeps its look.': 'මුලින්ම shapes දෙකක් select කරන්න. ඔබ මුලින් click කරන එක එහි පෙනුම තබා ගනී.',
   'In this practice Merge Shapes works on basic shapes.': 'මෙම පුහුණුවේදී Merge Shapes ක්‍රියා කරන්නේ මූලික shapes මතයි.',

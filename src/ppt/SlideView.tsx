@@ -203,7 +203,7 @@ export default function SlideView({
           const run = r !== undefined && r > 0 && STAY.includes(fx!);
           const from = morph?.get(o.id);
           const click = onObj?.(o);
-          const time = o.anim?.dur || o.anim?.delay ? { animationDuration: `${o.anim.dur ?? 0.5}s`, animationDelay: `${o.anim.delay ?? 0}s` } : null;
+          const time = o.anim?.dur || o.anim?.delay || fx === 'Appear' ? { animationDuration: `${fx === 'Appear' ? 0 : (o.anim?.dur ?? 0.5)}s`, animationDelay: `${o.anim?.delay ?? 0}s` } : null;
           return (
             <div
               key={o.id}

@@ -312,7 +312,7 @@ export function checkIcons({ deck }: PptCtx): CheckResult {
   const same = (v: number[]) => Math.max(...v) - Math.min(...v) < 0.6;
   if (!same(lefts) && !same(centers)) return fail('Line the icons up: select all three, then Arrange › Align › Align Left.');
   const down = [...icons].sort((a, b) => a.y - b.y);
-  if (down.some((o, i) => i && o.y < down[i - 1].y + down[i - 1].h * 0.7)) return fail('The icons cover each other. Drag each one beside its highlight.');
+  if (down.some((o, i) => i && o.y < down[i - 1].y + down[i - 1].h * 0.5)) return fail('The icons cover each other. Drag each one beside its highlight.');
   return ok;
 }
 

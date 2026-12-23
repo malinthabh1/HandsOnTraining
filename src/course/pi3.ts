@@ -188,13 +188,13 @@ const pi3: PptModule = {
     {
       id: 'chartanim',
       title: 'Reveal the chart bar by bar',
-      steps: ['On **L02 missed target by 9.5%**, give the chart the **Fade** animation.', 'Tick **By Category** on the Animations tab.'],
-      hints: ['By Category shows when the chart is selected.'],
+      steps: ['On **L02 missed target by 9.5%**, give the chart the **Fade** animation.', '**Animations › Effect Options › By Category**.'],
+      hints: ['Select the chart and pick the animation first.'],
       success: 'You can talk about one line at a time.',
       check: ({ deck }) => {
         const c = at(deck, ACTION)?.objs.find((o) => o.chart);
         if (!c?.anim) return no('Select the chart and pick an entrance animation.');
-        return c.anim.byCat ? yes : no('Tick By Category on the Animations tab.');
+        return c.anim.byCat ? yes : no('Choose Effect Options › By Category on the Animations tab.');
       },
     },
     {
@@ -206,6 +206,7 @@ const pi3: PptModule = {
       check: ({ deck }) => {
         const s = zoomMenu(deck);
         if (!s) return no('Insert a Summary Zoom with a tile for Results, Issues and Plan.');
+        if (s.objs.some((o) => o.zoom && zoomSlides(deck, o.zoom)[0] === deck.slides[0])) return no('The title slide has a tile too. Delete that tile, or undo and untick the title slide.');
         return slideNo(s) ? yes : no('Give the menu slide a title.');
       },
     },

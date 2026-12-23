@@ -689,8 +689,8 @@ function VideoDialog({ api, onClose }: PlusProps) {
           </option>
         </select>
       </div>
-      {!has && <p className="dlg-note">Nothing is recorded yet, so every slide would show for 5 seconds.</p>}
-      {done && <p className="dlg-note pass">Practice only: no file was made. PowerPoint saves an MP4 and shows its progress in the status bar.</p>}
+      {!has && <p className="dlg-note"><Msg t="Nothing is recorded yet, so every slide would show for 5 seconds." /></p>}
+      {done && <p className="dlg-note pass"><Msg t="Practice only: no file was made. PowerPoint saves an MP4 and shows its progress in the status bar." /></p>}
     </Modal>
   );
 }
@@ -707,7 +707,7 @@ function HandoutsDialog({ api, onClose }: PlusProps) {
           </label>
         ))}
       </div>
-      {done && <p className="dlg-note pass">Practice only: PowerPoint opens Word with the slides and notes in a table.</p>}
+      {done && <p className="dlg-note pass"><Msg t="Practice only: PowerPoint opens Word with the slides and notes in a table." /></p>}
     </Modal>
   );
 }
@@ -818,7 +818,7 @@ function InspectDialog({ api, onClose }: PlusProps) {
         {line('Invisible On-Slide Content', i.off, 'off', (d) => ({ ...d, slides: d.slides.map((s) => ({ ...s, objs: s.objs.filter((o) => !o.off) })) }))}
         {line('Presentation Notes', i.notes, 'notes', (d) => ({ ...d, slides: d.slides.map((s) => ({ ...s, notes: '' })) }))}
       </ul>
-      <p className="dlg-note">Keep the notes if you still have to present. Remove them when the file goes outside the company.</p>
+      <p className="dlg-note"><Msg t="Keep the notes if you still have to present. Remove them when the file goes outside the company." /></p>
     </Modal>
   );
 }
@@ -830,6 +830,7 @@ function TimingsDialog({ api, arg, onClose }: PlusProps) {
     <Modal
       title="Microsoft PowerPoint"
       okLabel="Yes"
+      cancelLabel="No"
       onClose={onClose}
       onSubmit={() => {
         api.commit({ ...api.deck(), slides: api.deck().slides.map((s) => (t[s.id] ? { ...s, timing: t[s.id] } : s)) });
@@ -1031,7 +1032,7 @@ function AnimPane({ api, onClose, run }: { api: PptApi; onClose: () => void; run
         <button type="button" className="wx-style" onClick={() => api.select([o.id])}>
           <b>{a.trigger ? '⚡' : a.start === 'click' ? n : a.start === 'with' ? '▸' : '◔'}</b> {objName(s, o)}
           <small className="wx-fmt">
-            {a.effect} · {START[a.start]} · {a.dur ?? 0.5} s{a.delay ? ` · Delay ${a.delay} s` : ''}
+            {a.effect} · {START[a.start]} · {a.effect === 'Appear' ? 0 : (a.dur ?? 0.5)} s{a.delay ? ` · Delay ${a.delay} s` : ''}
           </small>
         </button>
         <button type="button" className="wx-mini" aria-label="Move Earlier" onClick={() => run('animUp', o.id)}>
@@ -1200,7 +1201,7 @@ export function RecordView({ deck, start, onEnd }: { deck: Deck; start: number; 
         <button type="button" onClick={() => onEnd(keep())}>
           ← Edit
         </button>
-        <span>Practice: your microphone and camera are not used.</span>
+        <span><Msg t="Practice: your microphone and camera are not used." /></span>
         <span>
           Recorded: {Object.keys(recs).length} {Object.keys(recs).length === 1 ? 'slide' : 'slides'}
         </span>

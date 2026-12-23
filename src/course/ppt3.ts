@@ -103,7 +103,7 @@ const ppt3: PptModule = {
         'Give them a theme colour: **Graphics Format › Graphics Fill**.',
         'Select all three (Shift + click) and click **Arrange › Align › Align Left**.',
       ],
-      hints: ['New icons appear side by side in the middle of the slide.', 'Ctrl + D duplicates a selected icon.'],
+      hints: ['New icons appear side by side in the middle of the slide.', 'If they are too tall for the lines, drag a corner to make them smaller.'],
       success: 'The icons line up and match the theme.',
       check: checkIcons,
     },

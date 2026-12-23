@@ -55,7 +55,7 @@ const pi1: ModuleSi = {
     logo: {
       title: 'Logo එක master එකට දමන්න',
       steps: ['**View › Slide Master**, ඉන්පසු ලැයිස්තුවේ **ඉහළම slide එක** click කරන්න.', '**Insert › Pictures**, ඉන්පසු **Company logo**.', 'එය කුඩා කර කොනකට drag කරන්න.'],
-      hints: ['ප්‍රමාණය වෙනස් කිරීමට කොන් handle එකක් drag කරන්න.', 'සෑම layout එකකම ඉහළ දකුණු කොන හිස්ය.'],
+      hints: ['ප්‍රමාණය වෙනස් කිරීමට කොන් handle එකක් drag කරන්න.', 'Logo එක text කිසිවක් වසන්නේ නැතැයි බැලීමට layouts කිහිපයක් click කරන්න.'],
       success: 'එක් logo එකක්, සෑම slide එකකම. කිසිවෙකුට එය වැරදීමකින් ගෙන යා නොහැක.',
     },
     colors: {

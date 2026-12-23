@@ -45,6 +45,7 @@ export function Modal({
   wide,
   footer,
   noCancel,
+  cancelLabel = 'Cancel',
 }: {
   title: string;
   onClose: () => void;
@@ -55,6 +56,7 @@ export function Modal({
   footer?: React.ReactNode;
   /** A message box: OK only */
   noCancel?: boolean;
+  cancelLabel?: string;
 }) {
   const boxRef = useRef<HTMLFormElement>(null);
   useEffect(() => {
@@ -99,7 +101,7 @@ export function Modal({
           )}
           {!noCancel && (
             <button type="button" className="ghost" onClick={onClose}>
-              {onSubmit ? 'Cancel' : 'Close'}
+              {onSubmit ? cancelLabel : 'Close'}
             </button>
           )}
         </div>

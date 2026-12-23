@@ -66,6 +66,8 @@ export function ChartView({ o, deck, shown, pt, onPick }: { o: Obj; deck: Deck; 
   const n = c.cats.length || 1;
   const band = (c.type === 'bar' ? h : w) / n;
   const bw = (band * 0.68) / Math.max(1, c.series.length);
+  // A bar chart starts at the bottom, as in PowerPoint.
+  const row = (i: number) => (c.type === 'bar' ? n - 1 - i : i);
   const vis = (i: number) => shown === undefined || i < shown;
   const hit = (s: number, i: number) => (onPick ? { onPointerDown: (e: React.PointerEvent) => (e.stopPropagation(), onPick(`${s},${i}`)), style: { cursor: 'pointer' } } : {});
   return (
@@ -77,7 +79,7 @@ export function ChartView({ o, deck, shown, pt, onPick }: { o: Obj; deck: Deck; 
       )}
       {c.gridlines && ticks.map((v) => (c.type === 'bar' ? <line key={v} className="g" x1={left + (v / max) * w} x2={left + (v / max) * w} y1={top} y2={top + h} /> : <line key={v} className="g" x1={left} x2={left + w} y1={top + h - (v / max) * h} y2={top + h - (v / max) * h} />))}
       {c.axis && ticks.map((v) => (c.type === 'bar' ? <text key={v} x={left + (v / max) * w} y={top + h + 18} textAnchor="middle">{fmt(v)}</text> : <text key={v} x={left - 8} y={top + h - (v / max) * h + 4} textAnchor="end">{fmt(v)}</text>))}
-      {c.cats.map((name, i) => (c.type === 'bar' ? <text key={i} x={left - 10} y={top + band * (i + 0.5) + 5} textAnchor="end">{name}</text> : <text key={i} x={left + band * (i + 0.5)} y={top + h + (c.axis || c.type !== 'line' ? 18 : 18)} textAnchor="middle">{name}</text>))}
+      {c.cats.map((name, i) => (c.type === 'bar' ? <text key={i} x={left - 10} y={top + band * (row(i) + 0.5) + 5} textAnchor="end">{name}</text> : <text key={i} x={left + band * (i + 0.5)} y={top + h + (c.axis || c.type !== 'line' ? 18 : 18)} textAnchor="middle">{name}</text>))}
       {c.series.map((s, si) =>
         c.type === 'line' ? (
           <g key={si}>
@@ -93,12 +95,12 @@ export function ChartView({ o, deck, shown, pt, onPick }: { o: Obj; deck: Deck; 
           <g key={si}>
             {s.vals.map((v, i) => {
               if (!vis(i)) return null;
-              const off = band * (i + 0.16) + si * bw;
+              const off = band * (row(i) + 0.16) + (c.type === 'bar' ? c.series.length - 1 - si : si) * bw;
               const len = (Math.max(0, v) / max) * (c.type === 'bar' ? w : h);
               const r = c.type === 'bar' ? { x: left, y: top + off, width: len, height: bw * 0.92 } : { x: left + off, y: top + h - len, width: bw * 0.92, height: len };
               return (
                 <g key={i}>
-                  <rect {...r} {...hit(si, i)} className={pt === `${si},${i}` ? 'pt' : ''} fill={pointFill(deck, c, si, i)}>
+                  <rect {...r} {...hit(si, i)} className={pt === 'all' || pt === `${si},${i}` ? 'pt' : ''} fill={pointFill(deck, c, si, i)}>
                     <title>{`${s.name}, ${c.cats[i]}: ${fmt(v)}`}</title>
                   </rect>
                   {c.labels && (c.type === 'bar' ? <text className="v" x={left + len + 6} y={top + off + bw / 2 + 5}>{fmt(v)}</text> : <text className="v" x={left + off + bw / 2} y={top + h - len - 6} textAnchor="middle">{fmt(v)}</text>)}

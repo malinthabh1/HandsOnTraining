@@ -38,7 +38,7 @@ const pi6: ModuleSi = {
     design: {
       title: 'එක්වරම තේරෙන සංඛ්‍යා',
       steps: ['**Output by line** slide එක: L02 සහ 9.5% ගැන අදහස කියන මාතෘකාවක් ලියා, ලැයිස්තුව bar chart එකක් කරන්න. අළු bars, L02 එක් වර්ණයකින්, data labels, gridlines, legend හෝ axis නැතිව.', '**The month in three numbers**: cards තුන **8 × 5 cm**, එක් පේළියක, සමාන පරතර සමඟ.'],
-      hints: ['සංඛ්‍යා paste කිරීමට පෙර sheet එක clear කරන්න.', 'Chart එක සූදානම් වූ විට පැරණි text box එක මකන්න.'],
+      hints: ['සංඛ්‍යා copy කර, chart එක ඇතුළු කිරීමට පෙර ඒවායේ text box එක මකන්න: chart එක එහි තැන ගනී.', 'සංඛ්‍යා paste කිරීමට පෙර sheet එක clear කරන්න.'],
       success: 'ගැටලුව දැකීමට එක් බැල්මක් ප්‍රමාණවත්.',
     },
     interactive: {

@@ -1718,3 +1718,13 @@
     animation-duration: 0.01s !important;
   }
 }
+/* The show toolbar appears at the bottom: lift the subtitles above it. */
+.pp-show:hover:has(> .pq-bar) .pq-subs {
+  bottom: 60px;
+}
+.pp-status .msg {
+  white-space: normal;
+  font-size: 11px;
+  line-height: 1.15;
+  max-height: 2.3em;
+}

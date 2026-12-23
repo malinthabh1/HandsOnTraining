@@ -1,7 +1,7 @@
 import type { PptCtx } from '../ppt/ctx';
 import { newId } from '../ppt/model';
 import { inspectDeck, layoutNames } from '../ppt/plus';
-import { ACTION, checkBrand, checkFonts, checkKpi, checkLogo, checkTakeaway, clean2, every, no, only, PCT_LINES, pcmds, shape, textBox, yes, CARDS } from './piData';
+import { ACTION, checkBrand, checkFonts, checkKpi, checkLogo, checkTakeaway, clean2, every, no, only, PCT_LINES, pcmds, shape, slideNo, textBox, yes, CARDS } from './piData';
 import { oldDeck, OWN_LAYOUTS } from './pi1';
 import { checkCards, checkFocus, KPI, outputSlide } from './pi2';
 import { morphs, zoomMenu } from './pi3';
@@ -71,7 +71,7 @@ const pi6: PptModule = {
         'Slide **Output by line**: write an action title about L02 and 9.5%, and turn the list into a bar chart. Grey bars, L02 in one colour, data labels, no gridlines, legend or axis.',
         '**The month in three numbers**: the three cards **8 × 5 cm**, in one row, with equal gaps.',
       ],
-      hints: ['Clear the sheet before you paste the figures.', 'Delete the old text box when the chart is ready.'],
+      hints: ['Copy the figures, then delete their text box before you insert the chart: the chart takes its place.', 'Clear the sheet before you paste the figures.'],
       success: 'One look is enough to see the problem.',
       check: ({ deck }) =>
         every(
@@ -94,6 +94,7 @@ const pi6: PptModule = {
         const m = morphs(deck).find((x) => x.moved.some((o) => /6\.5 h/.test(clean2(o))));
         if (!m) return no('Duplicate the numbers slide, make the 6.5 h card bigger on the copy and give the copy the Morph transition.');
         if (m.s.transition!.dur < 0.5 || m.s.transition!.dur > 1.5) return no('Set the duration between 0.5 and 1.5 seconds.');
+        if (deck.slides.filter((s) => slideNo(s) === slideNo(m.s)).length > 1) return no('Give the copy a title of its own, so no two slides have the same title.');
         const z = zoomMenu(deck);
         if (!z) return no('Insert a Summary Zoom that opens at least three sections.');
         return z.objs.some((o) => o.kind === 'title' && clean2(o)) ? yes : no('Give the menu slide a title.');
