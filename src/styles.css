@@ -3117,3 +3117,291 @@ input.wide {
     grid-template-columns: 100px 1fr auto;
   }
 }
+
+/* ------------------------------------------------------------ Knowvia categories */
+
+/* The top bar stays in view, across the full width of the window */
+.site-head {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  gap: 20px;
+  margin: -18px 0 18px;
+  padding: 12px 0;
+  background: var(--bg);
+  box-shadow: 0 0 0 100vmax var(--bg), 0 1px 0 100vmax var(--line);
+  clip-path: inset(0 -100vmax -1px);
+}
+.site-nav {
+  position: relative;
+  flex: 1;
+  display: flex;
+  gap: 4px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.site-nav a {
+  padding: 7px 13px;
+  border-radius: 8px;
+  color: var(--ink);
+  text-decoration: none;
+  font-weight: 600;
+  font-size: 0.95rem;
+  white-space: nowrap;
+}
+.site-nav a:hover {
+  background: #e8eefb;
+}
+.site-nav a[aria-current] {
+  background: #1e3a8a;
+  color: #fff;
+}
+.site-nav a:focus-visible {
+  outline-color: #1e3a8a;
+  outline-offset: -2px;
+}
+.site-nav a[aria-current]:focus-visible {
+  outline-color: #fff;
+}
+.page-title {
+  margin: 0;
+  font-size: 1.8rem;
+  letter-spacing: -0.01em;
+}
+.page-lede {
+  margin: 4px 0 0;
+  color: var(--muted);
+}
+.page-title + .panel,
+.resume + .panel {
+  margin-top: 18px;
+}
+
+/* Home: a short hero, then each category with its courses */
+.home-hero {
+  padding: 26px 36px;
+}
+.home-hero h1 {
+  font-size: 2.1rem;
+}
+.home-hero .hero-cta {
+  margin-top: 18px;
+}
+.home-hero .hero-art {
+  height: 170px;
+}
+.cats {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 18px;
+  margin: 20px 0;
+}
+.cat {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 16px 12px 12px;
+}
+.cat h2 {
+  margin: 0 8px;
+  font-size: 1.2rem;
+}
+.cat h2 a {
+  color: inherit;
+  text-decoration: none;
+}
+.cat h2 a::after {
+  content: ' →';
+  color: var(--brand);
+}
+.cat h2 a:hover {
+  text-decoration: underline;
+}
+.cat > p {
+  margin: 2px 8px 10px;
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+.cat ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.cat li a {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 8px;
+  border-radius: 8px;
+  color: var(--ink);
+  text-decoration: none;
+  font-weight: 600;
+  font-size: 0.95rem;
+}
+.cat li a:hover {
+  background: var(--brand-tint);
+}
+.cat li span {
+  flex: 1;
+}
+.cat li b {
+  color: var(--brand);
+  font-size: 0.85rem;
+}
+.cat .app-icon {
+  width: 24px;
+  height: 24px;
+}
+.home .how-strip {
+  margin: 20px 0 0;
+}
+
+/* A category: one column per app, so its courses fit on one screen */
+.apps {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 18px;
+  margin: 20px 0 8px;
+}
+.apps.one-app {
+  grid-template-columns: 1fr;
+}
+.app-group + .app-group {
+  margin-top: 0;
+}
+.apps:not(.one-app) .courses {
+  grid-template-columns: 1fr;
+}
+.apps:not(.one-app) .course-card h3 {
+  font-size: 1.2rem;
+}
+.apps:not(.one-app) .ring {
+  width: 52px;
+  height: 52px;
+}
+.course-hero {
+  padding: 24px 32px;
+}
+.course-hero h1 {
+  margin-bottom: 4px;
+  font-size: 2rem;
+}
+.course-hero .chips {
+  margin-top: 16px;
+}
+.course-hero + .modules {
+  margin-top: 18px;
+}
+.per-course li {
+  grid-template-columns: minmax(0, 1.3fr) 1fr auto;
+}
+.per-course a {
+  color: inherit;
+  text-decoration: none;
+}
+.per-course a:hover {
+  text-decoration: underline;
+}
+
+/* The cards of neighbouring apps line up */
+@media (min-width: 901px) {
+  .apps:not(.one-app) {
+    row-gap: 12px;
+    margin-top: 14px;
+  }
+  .apps:not(.one-app) .app-group {
+    display: grid;
+    grid-row: span 3;
+    grid-template-rows: subgrid;
+  }
+  .apps:not(.one-app) .app-head {
+    margin: 0;
+  }
+  .apps:not(.one-app) .courses {
+    display: contents;
+  }
+  .apps:not(.one-app) .course-card {
+    padding: 14px 18px 12px;
+  }
+  .apps:not(.one-app) .course-card h3 {
+    margin-top: 8px;
+  }
+  .apps:not(.one-app) .course-card p {
+    margin-bottom: 10px;
+  }
+  .apps:not(.one-app) .course-card .card-foot {
+    padding-top: 8px;
+    row-gap: 2px;
+  }
+  /* Seven modules: two rows, not three */
+  .modules.seven {
+    grid-template-columns: repeat(4, 1fr);
+  }
+}
+/* Keep the pages from shifting sideways when one is short enough to need no scroll bar */
+html:has(.home) {
+  scrollbar-gutter: stable;
+}
+@media (max-width: 900px) {
+  .cats,
+  .apps {
+    grid-template-columns: 1fr;
+  }
+  .apps:not(.one-app) .courses {
+    grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  }
+  /* The tabs move to a row of their own */
+  .site-head {
+    flex-wrap: wrap;
+    row-gap: 8px;
+  }
+  .site-nav {
+    order: 3;
+    flex: 1 0 100%;
+    width: 100%;
+  }
+}
+@media (max-width: 560px) {
+  .home {
+    padding-left: 16px;
+    padding-right: 16px;
+  }
+  .home-hero,
+  .course-hero {
+    padding: 22px 20px;
+  }
+}
+@media (max-width: 560px) {
+  /* A module card in fewer lines: number, title and time side by side */
+  .modules {
+    gap: 10px;
+  }
+  .modules .card {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    gap: 2px 12px;
+    padding: 12px 14px;
+  }
+  .modules .card-top {
+    display: contents;
+  }
+  .modules .card-num {
+    font-size: 1.4rem;
+  }
+  .modules .card-min {
+    order: 1;
+  }
+  .modules .card h2 {
+    margin: 0;
+    font-size: 1.05rem;
+  }
+  .modules .card p,
+  .modules .card-foot {
+    order: 2;
+    grid-column: 1 / -1;
+    margin: 0;
+  }
+  .modules .card p {
+    margin-bottom: 6px;
+  }
+}

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { COURSE } from '../course';
+import { APPS, CATEGORIES, COURSE, COURSES } from '../course';
 import { makeCtx, type CheckResult } from '../course/types';
 import { makeWordCtx } from '../word/ctx';
 import { makePptCtx } from '../ppt/ctx';
@@ -108,5 +108,17 @@ describe('message templates', () => {
   it('keep placeholders in shared messages and screen text', () => {
     for (const [en, s] of Object.entries(MSG_SI)) expect(placeholders(s), en).toEqual(placeholders(en));
     for (const [en, s] of Object.entries(UI_SI)) expect(placeholders(s), en).toEqual(placeholders(en));
+  });
+
+  it('translate the categories in the top bar', () => {
+    for (const c of CATEGORIES) for (const en of [c.title, c.blurb]) expect(UI_SI[en], en).toBeTruthy();
+  });
+});
+
+describe('course categories', () => {
+  it('hold every app once, at addresses no course or module uses', () => {
+    expect(CATEGORIES.flatMap((c) => c.apps).sort()).toEqual(APPS.map((a) => a.id).sort());
+    const taken = [...COURSES.map((c) => c.id), ...COURSE.map((m) => m.id)] as string[];
+    for (const id of [...CATEGORIES.map((c) => c.id), 'progress']) expect(taken).not.toContain(id);
   });
 });

@@ -1,6 +1,6 @@
 import { lazy, Suspense, useEffect, useState } from 'react';
 import { loadModulePage, prefetchFor } from './chunks';
-import { COURSES, moduleById, numLabel } from './course';
+import { CATEGORIES, COURSES, moduleById, numLabel } from './course';
 import { localize } from './i18n/course';
 import { fill, useLang } from './i18n/lang';
 import { UI_SI } from './i18n/ui-si';
@@ -26,6 +26,8 @@ export default function App() {
   const { progress, update, setLearner, replace, visit, resets } = useProgress();
   const mod = moduleById(route);
   const course = COURSES.find((c) => c.id === route);
+  const category = CATEGORIES.find((c) => c.id === route);
+  const view = category?.id ?? (route === 'progress' ? 'progress' : undefined);
   const lang = useLang();
 
   useEffect(() => {
@@ -35,12 +37,14 @@ export default function App() {
       ? fill(tr(`${numLabel(m)}: {title} · Knowvia`), { n: m.num, title: m.title })
       : course
         ? `${tr(course.title)} · Knowvia`
-        : `Knowvia · ${tr('Hands-on practice for Microsoft Office')}`;
-  }, [mod, course, lang]);
+        : view
+          ? `${tr(category?.title ?? 'My progress')} · Knowvia`
+          : `Knowvia · ${tr('Hands-on practice for Microsoft Office')}`;
+  }, [mod, course, category, view, lang]);
 
   useEffect(() => {
     window.scrollTo(0, 0);
-  }, [mod, course]);
+  }, [mod, course, view]);
 
   // An undo offer belongs to the page it was made on.
   const { dismissReset } = resets;
@@ -61,7 +65,7 @@ export default function App() {
         <ModulePage key={`${mod.id}:${resets.epoch}`} mod={mod} progress={progress} update={update} resets={resets} />
       </Suspense>
     );
-  return <Home key={course?.id ?? 'home'} progress={progress} setLearner={setLearner} replace={replace} resets={resets} course={course?.id} />;
+  return <Home key={course?.id ?? view ?? 'home'} progress={progress} setLearner={setLearner} replace={replace} resets={resets} course={course?.id} view={view} />;
 }
 
 function Loading({ text }: { text: string }) {

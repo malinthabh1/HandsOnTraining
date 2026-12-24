@@ -99,6 +99,16 @@ export const APPS: { id: AppId; name: string }[] = [
   { id: 'flow', name: 'Power Automate' },
 ];
 
+export type CategoryId = 'computer' | 'office' | 'power';
+
+/** The groups in the site's top bar, each with its own page (#/computer, #/office, #/power). Every app is in one of them. */
+export const CATEGORIES: { id: CategoryId; title: string; blurb: string; apps: AppId[] }[] = [
+  { id: 'computer', title: 'Computer skills', blurb: 'Windows, files, the web and staying safe. New to computers? Start here.', apps: ['pc'] },
+  { id: 'office', title: 'Office apps', blurb: 'Excel, Word and PowerPoint, from the first steps to advanced work.', apps: ['excel', 'word', 'ppt'] },
+  { id: 'power', title: 'Power Platform', blurb: 'Reports, apps and flows for your team, without writing code.', apps: ['pbi', 'pa', 'flow'] },
+];
+export const categoryOf = (app: AppId) => CATEGORIES.find((c) => c.apps.includes(app))!;
+
 export const COURSES: { id: CourseId; app: AppId; level: 'Beginner' | 'Intermediate'; title: string; blurb: string; mark: string; modules: AnyModule[] }[] = [
   {
     id: 'pc',

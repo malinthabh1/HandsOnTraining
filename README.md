@@ -18,12 +18,12 @@ and explains what went wrong. English and Sinhala.
 - **Power Apps Basics** (6 modules and a final project): a SharePoint list, screens and controls, Power Fx, testing, publishing and sharing
 - **Power Automate Basics** (6 modules and a final project): triggers and actions, conditions and loops, approvals and reminders, fixing failed runs, sharing
 
-The home page (`#/`) lists the courses; each course has its own page (`#/pc`, `#/pci`, `#/basics`, `#/advanced`, `#/word`, `#/wordi`, `#/ppt`, `#/ppti`, `#/pbi`, `#/pa`, `#/flow`).
+The home page (`#/`) lists the courses in three categories, each with its own page in the top bar (`#/computer`, `#/office`, `#/power`), beside My progress (`#/progress`). Each course has its own page (`#/pc`, `#/pci`, `#/basics`, `#/advanced`, `#/word`, `#/wordi`, `#/ppt`, `#/ppti`, `#/pbi`, `#/pa`, `#/flow`).
 
 No backend: progress and practice sheets are saved in the browser (localStorage). Learners can
-export/import a progress file from the home page to move devices or send it to a trainer.
+export/import a progress file from My progress to move devices or send it to a trainer.
 They can also start over at three levels, each with an Undo: one module (bottom of its task list),
-one course (bottom of the course page) or everything (Start over, on the home page). A reset clears
+one course (bottom of the course page) or everything (Start over, on My progress). A reset clears
 ticked tasks, hint counts and saved practice files; the learner's name and language stay.
 
 ## Run it locally

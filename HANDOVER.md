@@ -64,6 +64,9 @@ Courses added since then are listed under the gaps below; see `git log` for the 
   editing by script, read and write with `newline=''` in Python.
 - Brand colour: navy (`.theme-knowvia`). App themes: `.theme-excel` (green), `.theme-word`
   (blue), `.theme-ppt` (#c43e1c orange). No "Coming soon" cards on the home page.
+- Navigation is by category, to keep scrolling short: `CATEGORIES` in `src/course/index.ts` drives the top bar
+  (`SiteNav` in `Home.tsx`), the home tiles and the category pages. A new app goes in one category (a test checks it).
+  At 1366 × 768 the category and progress pages should fit one screen.
 - Plain, short UI text. Sinhala keeps English Office terms (Ribbon, Slide Show, table,
   click…) as learners see them in the real apps.
 
