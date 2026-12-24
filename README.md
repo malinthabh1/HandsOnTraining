@@ -1,8 +1,8 @@
 # Knowvia (Excel Practice Lab)
 
 Hands-on practice for the **Computer Basics**, **Computer Skills Intermediate**, **Excel Basics**, **Excel Advanced**, **Word Basics**, **Word Intermediate**, **PowerPoint Basics**,
-**PowerPoint Intermediate**, **Power BI Basics** and **Power Apps Basics** digital trainings. Learners work on a Windows 11-style desktop, in a spreadsheet grid, a
-Word-style document, a slide deck, a Power BI Desktop-style report or a Power Apps Studio-style app in the
+**PowerPoint Intermediate**, **Power BI Basics**, **Power Apps Basics** and **Power Automate Basics** digital trainings. Learners work on a Windows 11-style desktop, in a spreadsheet grid, a
+Word-style document, a slide deck, a Power BI Desktop-style report, a Power Apps Studio-style app or a cloud flow designer in the
 browser; every task checks itself
 and explains what went wrong. English and Sinhala.
 
@@ -16,8 +16,9 @@ and explains what went wrong. English and Sinhala.
 - **PowerPoint Intermediate** (5 modules and a final project): Slide Master, clear charts, Morph and Zoom, Presenter View, recording and final checks
 - **Power BI Basics** (6 modules and a final project): Power Query, the data model, DAX measures, visuals, publishing and sharing
 - **Power Apps Basics** (6 modules and a final project): a SharePoint list, screens and controls, Power Fx, testing, publishing and sharing
+- **Power Automate Basics** (6 modules and a final project): triggers and actions, conditions and loops, approvals and reminders, fixing failed runs, sharing
 
-The home page (`#/`) lists the courses; each course has its own page (`#/pc`, `#/pci`, `#/basics`, `#/advanced`, `#/word`, `#/wordi`, `#/ppt`, `#/ppti`, `#/pbi`, `#/pa`).
+The home page (`#/`) lists the courses; each course has its own page (`#/pc`, `#/pci`, `#/basics`, `#/advanced`, `#/word`, `#/wordi`, `#/ppt`, `#/ppti`, `#/pbi`, `#/pa`, `#/flow`).
 
 No backend: progress and practice sheets are saved in the browser (localStorage). Learners can
 export/import a progress file from the home page to move devices or send it to a trainer.
@@ -54,6 +55,7 @@ The app uses hash URLs (`#/m1`), so refreshing any page works on Pages.
 | `src/ppt` | The PowerPoint practice editor: slides, layouts, ribbon, Slide Show |
 | `src/pbi` | The Power BI practice: Desktop (Report, Table, Model and DAX query views), Power Query Editor, a small DAX engine and a simulated Power BI service |
 | `src/pa` | The Power Apps practice: Studio (tree view, formula bar, canvas, properties, App checker, Preview), a small Power Fx engine and a simulated SharePoint list |
+| `src/flow` | The Power Automate practice: flow designer, an expression and run engine, run history, and small SharePoint, Outlook, Teams, Forms and Power Apps tabs that start flows and show what they did |
 | `src/pc` | The Computer Basics and Intermediate practice: a Windows 11 desktop (lock screen, taskbar, Start, windows and Snap, Quick Settings, Snipping Tool), File Explorer, Edge with a small practice web, Settings and Teams, plus an on-screen keyboard for Windows-key shortcuts |
 | `src/course` | Lessons, practice workbooks or documents and task checks, one file per module |
 | `src/i18n` | Sinhala: screen text, shared messages, and one overlay per module in `src/i18n/si` |
@@ -77,9 +79,13 @@ Power Apps modules (`src/course/pa*.ts`) build a canvas app and its SharePoint l
 `paData.ts`); `check(ctx)` reads the app (`ctx.app`: screens, controls, formulas, versions, sharing) and a
 command log, and can play the app with the `Try` runtime (type, pick, tap) to check what it really does.
 
+Power Automate modules (`src/course/flow1.ts`–`flow7.ts`) build flows and the lists they use (`flowData.ts`); `check(ctx)`
+reads the flows and the practice world (`ctx.s`), and runs the learner's flow on test items (`tryItem`, `tryNow`), so any flow
+that does the job passes.
+
 Computer Basics modules (`src/course/pc*.ts`) build the practice computer (`basePc()` and `safetyPc()` in
 `pcData.ts`); `check(ctx)` reads its state (`ctx.pc`: session, windows, files, Edge, settings, Teams) and a
 log of keys and commands (`ctx.log`). The Intermediate modules (`di1.ts`–`di6.ts`) start from `proPc()` in
 `pciData.ts`, which adds `ctx.pc.pro` and switches the extra features on.
 
-Not affiliated with Microsoft. Windows, Excel, Word, PowerPoint, Power BI and Power Apps are trademarks of Microsoft Corporation.
+Not affiliated with Microsoft. Windows, Excel, Word, PowerPoint, Power BI, Power Apps and Power Automate are trademarks of Microsoft Corporation.

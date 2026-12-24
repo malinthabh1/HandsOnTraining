@@ -12,6 +12,8 @@ import type { PbiCtx } from '../pbi/ctx';
 import type { Pbix } from '../pbi/model';
 import type { PaCtx } from '../pa/ctx';
 import type { PaApp } from '../pa/model';
+import type { FlowCtx } from '../flow/ctx';
+import type { PfState } from '../flow/model';
 import type { PcCtx } from '../pc/ctx';
 import type { PcState } from '../pc/model';
 
@@ -83,7 +85,7 @@ interface ModuleBase<C> {
   /** Bump when the starting workbook or document changes, so saved copies of the old one are discarded. */
   version: number;
   /** Which course the module belongs to (Basics when left out). */
-  course?: 'advanced' | 'word' | 'wordi' | 'ppt' | 'ppti' | 'pbi' | 'pa' | 'pc' | 'pci';
+  course?: 'advanced' | 'word' | 'wordi' | 'ppt' | 'ppti' | 'pbi' | 'pa' | 'flow' | 'pc' | 'pci';
   learn: LearnSection[];
   tasks: Task<C>[];
 }
@@ -122,6 +124,13 @@ export interface PaModule extends ModuleBase<PaCtx> {
   build(): PaApp;
 }
 
+/** A Power Automate module: practice in the flow designer and the apps around it. */
+export interface FlowModule extends ModuleBase<FlowCtx> {
+  app: 'flow';
+  course: 'flow';
+  build(): PfState;
+}
+
 /** A Computer Skills module: practice on a Windows 11 computer. */
 export interface PcModule extends ModuleBase<PcCtx> {
   app: 'pc';
@@ -129,7 +138,7 @@ export interface PcModule extends ModuleBase<PcCtx> {
   build(): PcState;
 }
 
-export type AnyModule = CourseModule | WordModule | PptModule | PbiModule | PaModule | PcModule;
+export type AnyModule = CourseModule | WordModule | PptModule | PbiModule | PaModule | FlowModule | PcModule;
 
 /* ---------------------------------------------------------------- helpers */
 

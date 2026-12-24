@@ -25,7 +25,7 @@ export function Logo() {
   );
 }
 
-/** A plain icon per app: a grid for Excel, lines of text for Word, a screen for PowerPoint, bars for Power BI, a phone for Power Apps, a window for Computer Basics. */
+/** A plain icon per app: a grid for Excel, lines of text for Word, a screen for PowerPoint, bars for Power BI, a phone for Power Apps, joined steps for Power Automate, a window for Computer Basics. */
 export function AppIcon({ app }: { app: AppId }) {
   return (
     <svg className={`app-icon app-${app}`} viewBox="0 0 24 24" aria-hidden>
@@ -36,6 +36,8 @@ export function AppIcon({ app }: { app: AppId }) {
         <path d="M5.5 6.5h13v9h-13zM5.5 9h13M9 19h6M12 15.5V19" />
       ) : app === 'pa' ? (
         <path d="M8.5 5h7v14h-7zM11 16.5h2M10.5 8h3M10.5 11h3" />
+      ) : app === 'flow' ? (
+        <path d="M9 5.5h6v4H9zM5 15h5v3.5H5zM14 15h5v3.5h-5zM12 9.5v3M7.5 15v-2.5h9V15" />
       ) : app === 'pbi' ? (
         <path d="M7.5 18V12M12 18V6.5M16.5 18v-8.5" />
       ) : app === 'ppt' ? (
@@ -143,7 +145,7 @@ export default function Home({ progress, setLearner, replace, resets, course }: 
 
   const footer = (
     <footer className="foot">
-      {t('Knowvia is a practice companion to the Computer Basics, Excel, Word, PowerPoint, Power BI and Power Apps digital trainings. Not affiliated with Microsoft; Windows, Excel, Word, PowerPoint, Power BI and Power Apps are trademarks of Microsoft Corporation.')}
+      {t('Knowvia is a practice companion to the Computer Basics, Excel, Word, PowerPoint, Power BI, Power Apps and Power Automate digital trainings. Not affiliated with Microsoft; Windows, Excel, Word, PowerPoint, Power BI, Power Apps and Power Automate are trademarks of Microsoft Corporation.')}
     </footer>
   );
 
@@ -231,7 +233,7 @@ export default function Home({ progress, setLearner, replace, resets, course }: 
         <div className="hero-text">
           <h1>{t('Practise Office skills by doing them.')}</h1>
           <p className="lede">
-            {t('Hands-on Windows, Excel, Word, PowerPoint, Power BI and Power Apps practice in your browser, with real ribbons, keyboard shortcuts and dialogs. Every task checks itself and explains what went wrong.')}
+            {t('Hands-on Windows, Excel, Word, PowerPoint, Power BI, Power Apps and Power Automate practice in your browser, with real ribbons, keyboard shortcuts and dialogs. Every task checks itself and explains what went wrong.')}
           </p>
           <div className="row hero-cta">
             {last ? (

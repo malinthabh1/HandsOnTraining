@@ -6,7 +6,7 @@ how the owner likes to work, the house rules, and where things stand.
 ## The project
 
 - **Knowvia** is an Office practice web app. Learners do real tasks in a browser copy of
-  Windows, Excel, Word, PowerPoint, Power BI or Power Apps; every task checks itself and explains what's wrong.
+  Windows, Excel, Word, PowerPoint, Power BI, Power Apps or Power Automate; every task checks itself and explains what's wrong.
   It's in English and Sinhala.
 - **Live:** https://knowvia.cc (Vercel, auto-deploys on every push to `main`).
 - **Repo:** `malinthabh1/HandsOnTraining` (public). This app lives in `excel-practice-lab/`.
@@ -27,6 +27,7 @@ how the owner likes to work, the house rules, and where things stand.
 | PowerPoint Intermediate | `#/ppti` | `pi1`–`pi6` | the same PowerPoint editor, with `desktop: true` |
 | Power BI Basics | `#/pbi` | `b1`–`b7` | `src/pbi/PbiEditor.tsx` |
 | Power Apps Basics | `#/pa` | `c1`–`c7` | `src/pa/PaEditor.tsx` |
+| Power Automate Basics | `#/flow` | `f1`–`f7` | `src/flow/FlowEditor.tsx` |
 
 ## State at the first handover (11 Dec 2026)
 
@@ -44,6 +45,7 @@ Courses added since then are listed under the gaps below; see `git log` for the 
 - Power Apps Basics (`c1`–`c7`) was added after that. See "Power Apps practice" below.
 - Computer Basics (`d1`–`d6`) came next, and is listed first on the home page. See "Computer Basics practice" below.
 - Three intermediate courses follow (Dec 2026), from the owner's three decks: Word, PowerPoint and Computer Skills Intermediate. See their sections below.
+- Power Automate Basics (`f1`–`f7`) came after those (Dec 2026). See "Power Automate practice" below.
 - The main bundle is over 1 MB (Vite warns about chunk size). The editors are already lazy;
   the course data and the Sinhala translations are not.
 - In the browser preview pane, keyboard Ctrl+V can't read the clipboard. To test a paste,
@@ -196,6 +198,25 @@ npm run build
 - Tests: `src/course/pa.course.test.ts` solves every module the way a learner would.
 - Sinhala: `si/c1.ts`–`c7.ts`, check and Power Fx messages in `si/pa-msgs.ts` (`PA_MSGS`),
   editor toasts in `PA_EDITOR_MSGS` (merged into `msg-si.ts`).
+
+### Power Automate practice (`src/flow`)
+
+- `model.ts`: `PfState` = the flows (draft `def` and `saved`, runs, owners, run-only users) and the
+  `World` they act on (SharePoint lists and files, mails, Teams posts, approvals, form responses).
+- `defs.ts`: every trigger and action (fields, outputs, connector), `check` (the flow checker), token
+  labels, step renaming, and `typedIn` (one undo step per field typed in).
+- `expr.ts` is the expression language and the OData filter for Get items. `run.ts` runs a flow:
+  loops, conditions, scopes, Run after, approvals that wait, and errors worded like the real ones.
+- `FlowEditor.tsx` is the portal (My flows, Create, details, Solutions, runs, Test); `Designer.tsx` is
+  the canvas and the pane; `TokenField.tsx` is a text field with tokens; `Apps.tsx` holds the tabs
+  for SharePoint, Outlook, Teams, Forms and the Gemba app.
+- `src/course/flowData.ts` has the practice world and shared checks. Checks run the learner's flow on
+  test items and look at what came out, not at how the flow is built. The clock is fixed at
+  18 Dec 2026, 07:30 in Sri Lanka; the deck used Amman time.
+- GembaFindings has 130 items, so Get items without a filter stops at 100, as in the real product.
+- Tests: `src/course/flow.course.test.ts` solves every module the way a learner would.
+- Sinhala: `si/f1.ts`–`f7.ts`, and `si/flow-msgs.ts` (`FLOW_MSGS`, `FLOW_EDITOR_MSGS`).
+- Drag and drop in the browser pane can release too early and look broken. Try it again, or by hand.
 
 ### Computer Basics practice (`src/pc`)
 

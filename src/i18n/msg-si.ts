@@ -4,6 +4,7 @@ import { PPTI_EDITOR_MSGS } from './si/ppti-msgs';
 import { PCI_EDITOR_MSGS } from './si/pci-msgs';
 import { PBI_EDITOR_MSGS } from './si/pbi-msgs';
 import { PA_EDITOR_MSGS, PA_MSGS } from './si/pa-msgs';
+import { FLOW_EDITOR_MSGS, FLOW_MSGS } from './si/flow-msgs';
 import { DIALOG_MSGS } from './si/dialog-msgs';
 import { PC_EDITOR_MSGS } from './si/pc-msgs';
 
@@ -119,8 +120,10 @@ export const MSG_SI: Record<string, string> = {
   ...DIALOG_MSGS,
   ...PBI_EDITOR_MSGS,
   ...PA_EDITOR_MSGS,
+  ...FLOW_EDITOR_MSGS,
   // Power Fx errors and warnings show in the Studio too (formula bar, App checker).
   ...PA_MSGS,
+  ...FLOW_MSGS,
   ...PC_EDITOR_MSGS,
   ...PCI_EDITOR_MSGS,
 };

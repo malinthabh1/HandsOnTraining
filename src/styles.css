@@ -210,6 +210,11 @@ kbd {
   --brand-dark: #5c1f5c;
   --brand-tint: #f4e9f4;
 }
+.theme-flow {
+  --brand: #1f4fd1;
+  --brand-dark: #173fa9;
+  --brand-tint: #e9effd;
+}
 .theme-pc {
   --brand: #0067c0;
   --brand-dark: #004e93;
@@ -2728,6 +2733,9 @@ input.wide {
 }
 .app-pa {
   --brand: #742774;
+}
+.app-flow {
+  --brand: #1f4fd1;
 }
 .app-pc {
   --brand: #0067c0;

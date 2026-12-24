@@ -1,5 +1,5 @@
 /** The part of the practice that listens for keys: the grid's key sink, the Word page, or the editor itself. */
-const editor = () => document.querySelector<HTMLElement>('.practice .kb-sink, .practice .pcx, .practice .pp, .practice .bi, .practice .pa') ?? document.querySelector<HTMLElement>('.practice [contenteditable=true]');
+const editor = () => document.querySelector<HTMLElement>('.practice .kb-sink, .practice .pcx, .practice .pp, .practice .bi, .practice .pa, .practice .flo') ?? document.querySelector<HTMLElement>('.practice [contenteditable=true]');
 
 /** Copying text from the notes, and the browser's zoom, tab and reload keys, stay with the browser. */
 const BROWSER = new Set(['c', 'x', 'v', 'a', 't', 'w', 'n', 'r', 'tab', '+', '-', '=', '0', 'control', 'alt', 'shift']);

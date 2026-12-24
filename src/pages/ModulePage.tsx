@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect, useMemo, useReducer, useRef, useState } from 'react';
-import { loadGrid, loadPaEditor, loadPbiEditor, loadPcEditor, loadPptEditor, loadWordEditor } from '../chunks';
+import { loadFlowEditor, loadGrid, loadPaEditor, loadPbiEditor, loadPcEditor, loadPptEditor, loadWordEditor } from '../chunks';
 import { appOf, COURSES, courseOf, nextModule, numLabel } from '../course';
 import { makeCtx, type AnyModule, type Task } from '../course/types';
 import type { Workbook } from '../engine/types';
@@ -19,6 +19,8 @@ import { makePbiCtx, type PbiEvent } from '../pbi/ctx';
 import type { Pbix } from '../pbi/model';
 import { makePaCtx, type PaEvent } from '../pa/ctx';
 import type { PaApp } from '../pa/model';
+import { makeFlowCtx, type FlowEvent } from '../flow/ctx';
+import type { PfState } from '../flow/model';
 import { makePcCtx, type PcEvent } from '../pc/ctx';
 import type { PcState } from '../pc/model';
 
@@ -27,6 +29,7 @@ const WordEditor = lazy(loadWordEditor);
 const PptEditor = lazy(loadPptEditor);
 const PbiEditor = lazy(loadPbiEditor);
 const PaEditor = lazy(loadPaEditor);
+const FlowEditor = lazy(loadFlowEditor);
 const PcDesktop = lazy(loadPcEditor);
 
 interface Props {
@@ -45,9 +48,9 @@ interface Feedback {
 const MAX_UNDO = 100;
 const MAX_LOG = 400;
 
-/** The practice file of a module: a workbook (Excel), a document (Word), a presentation (PowerPoint), a report (Power BI) or an app (Power Apps). */
-type Data = Workbook | WordDoc | Deck | Pbix | PaApp | PcState;
-type AnyEvent = GridEvent | WordEvent | PptEvent | PbiEvent | PaEvent | PcEvent;
+/** The practice file of a module: a workbook (Excel), a document (Word), a presentation (PowerPoint), a report (Power BI), an app (Power Apps) or flows (Power Automate). */
+type Data = Workbook | WordDoc | Deck | Pbix | PaApp | PfState | PcState;
+type AnyEvent = GridEvent | WordEvent | PptEvent | PbiEvent | PaEvent | FlowEvent | PcEvent;
 
 export default function ModulePage({ mod: modEn, progress, update, resets }: Props) {
   const lang = useLang();
@@ -58,9 +61,10 @@ export default function ModulePage({ mod: modEn, progress, update, resets }: Pro
   const isPpt = mod.app === 'ppt';
   const isPbi = mod.app === 'pbi';
   const isPa = mod.app === 'pa';
+  const isFlow = mod.app === 'flow';
   const isPc = mod.app === 'pc';
   /** Word and PowerPoint practise in one file, with no sheets to pick. */
-  const isDoc = isWord || isPpt || isPbi || isPa || isPc;
+  const isDoc = isWord || isPpt || isPbi || isPa || isFlow || isPc;
   const [wb, setWb] = useState<Data>(() => loadWorkbook<Data>(mod.id, mod.version) ?? mod.build());
   const wbRef = useRef(wb);
   wbRef.current = wb;
@@ -70,13 +74,13 @@ export default function ModulePage({ mod: modEn, progress, update, resets }: Pro
   const [log, setLog] = useState<AnyEvent[]>(() => loadLog<AnyEvent>(mod.id, mod.version));
   const tasks = mod.tasks as Task<unknown>[];
   const ctxOf = (d: Data, l: AnyEvent[], a: Record<string, number>): unknown =>
-    isPc ? makePcCtx(d as PcState, l as PcEvent[], a) : isPa ? makePaCtx(d as PaApp, l as PaEvent[], a) : isPbi ? makePbiCtx(d as Pbix, l as PbiEvent[], a) : isPpt ? makePptCtx(d as Deck, l as PptEvent[], a) : isWord ? makeWordCtx(d as WordDoc, l as WordEvent[], a) : makeCtx(d as Workbook, l as GridEvent[], a);
+    isPc ? makePcCtx(d as PcState, l as PcEvent[], a) : isFlow ? makeFlowCtx(d as PfState, l as FlowEvent[], a) : isPa ? makePaCtx(d as PaApp, l as PaEvent[], a) : isPbi ? makePbiCtx(d as Pbix, l as PbiEvent[], a) : isPpt ? makePptCtx(d as Deck, l as PptEvent[], a) : isWord ? makeWordCtx(d as WordDoc, l as WordEvent[], a) : makeCtx(d as Workbook, l as GridEvent[], a);
   const isDone = (t: Task<unknown>) => !!progress.tasks[taskKey(mod.id, t.id)]?.done;
   const [taskId, setTaskId] = useState(() => (tasks.find((t) => !isDone(t)) ?? tasks[0]).id);
   const [feedback, setFeedback] = useState<Feedback | null>(null);
   const [hintsShown, setHintsShown] = useState<Record<string, number>>({});
   // On a narrower screen the notes would cover or squeeze the practice, so they start closed.
-  const [learnOpen, setLearnOpen] = useState(() => window.innerWidth <= 820 || window.innerWidth > (isPc || isPbi || isPa ? 1500 : 1100));
+  const [learnOpen, setLearnOpen] = useState(() => window.innerWidth <= 820 || window.innerWidth > (isPc || isPbi || isPa || isFlow ? 1500 : 1100));
   const [ribbonHost, setRibbonHost] = useState<HTMLDivElement | null>(null);
   const [answers, setAnswers] = useState<Record<string, number>>({});
 
@@ -112,10 +116,10 @@ export default function ModulePage({ mod: modEn, progress, update, resets }: Pro
   }, []);
 
   useEffect(() => {
-    const h = (e: KeyboardEvent) => paneKeys(e, isPc || isPa);
+    const h = (e: KeyboardEvent) => paneKeys(e, isPc || isPa || isFlow);
     window.addEventListener('keydown', h, true);
     return () => window.removeEventListener('keydown', h, true);
-  }, [isPc, isPa]);
+  }, [isPc, isPa, isFlow]);
 
   // Live checking: tasks tick themselves off as soon as they're right.
   useEffect(() => {
@@ -203,7 +207,7 @@ export default function ModulePage({ mod: modEn, progress, update, resets }: Pro
   }
 
   function reset() {
-    if (!confirm(t(isPc ? 'Reset the practice computer for this module? Your ticked tasks stay ticked.' : isPa ? 'Reset the practice app for this module? Your ticked tasks stay ticked.' : isPbi ? 'Reset the practice report for this module? Your ticked tasks stay ticked.' : isPpt ? 'Reset the practice presentation for this module? Your ticked tasks stay ticked.' : isWord ? 'Reset the practice document for this module? Your ticked tasks stay ticked.' : 'Reset the practice sheets for this module? Your ticked tasks stay ticked.'))) return;
+    if (!confirm(t(isPc ? 'Reset the practice computer for this module? Your ticked tasks stay ticked.' : isFlow ? 'Reset the practice flows for this module? Your ticked tasks stay ticked.' : isPa ? 'Reset the practice app for this module? Your ticked tasks stay ticked.' : isPbi ? 'Reset the practice report for this module? Your ticked tasks stay ticked.' : isPpt ? 'Reset the practice presentation for this module? Your ticked tasks stay ticked.' : isWord ? 'Reset the practice document for this module? Your ticked tasks stay ticked.' : 'Reset the practice sheets for this module? Your ticked tasks stay ticked.'))) return;
     clearWorkbook(mod.id, mod.version);
     const fresh = mod.build();
     undoStack.current = [];
@@ -243,7 +247,7 @@ export default function ModulePage({ mod: modEn, progress, update, resets }: Pro
         </div>
         <LangSwitch />
         <button className="ghost" onClick={reset}>
-          {t(isPc ? 'Reset computer' : isPa ? 'Reset app' : isPbi ? 'Reset report' : isPpt ? 'Reset presentation' : isWord ? 'Reset document' : 'Reset sheets')}
+          {t(isPc ? 'Reset computer' : isFlow ? 'Reset flows' : isPa ? 'Reset app' : isPbi ? 'Reset report' : isPpt ? 'Reset presentation' : isWord ? 'Reset document' : 'Reset sheets')}
         </button>
       </header>
 
@@ -328,6 +332,18 @@ export default function ModulePage({ mod: modEn, progress, update, resets }: Pro
               canRedo={redoStack.current.length > 0}
               ribbonHost={ribbonHost}
               title={t(`${numLabel(mod)} practice`, { n: mod.num })}
+            />
+          ) : isFlow ? (
+            <FlowEditor
+              state={wb as PfState}
+              onChange={onChange}
+              onEvent={onEvent}
+              onUndo={undo}
+              onRedo={redo}
+              canUndo={undoStack.current.length > 0}
+              canRedo={redoStack.current.length > 0}
+              ribbonHost={ribbonHost}
+              title={t('Power Automate {n} practice', { n: mod.num })}
             />
           ) : isPa ? (
             <PaEditor

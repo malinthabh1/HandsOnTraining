@@ -9,6 +9,7 @@ export const loadWordEditor = () => import('./word/WordEditor');
 export const loadPptEditor = () => import('./ppt/PptEditor');
 export const loadPbiEditor = () => import('./pbi/PbiEditor');
 export const loadPaEditor = () => import('./pa/PaEditor');
+export const loadFlowEditor = () => import('./flow/FlowEditor');
 export const loadPcEditor = () => import('./pc/PcDesktop');
 
 function idle(fn: () => void) {
@@ -25,6 +26,7 @@ export function prefetchFor(course: string | undefined) {
     else if (course === 'ppt' || course === 'ppti') quiet(loadPptEditor());
     else if (course === 'pbi') quiet(loadPbiEditor());
     else if (course === 'pa') quiet(loadPaEditor());
+    else if (course === 'flow') quiet(loadFlowEditor());
     else if (course === 'pc' || course === 'pci') quiet(loadPcEditor());
     else if (course === 'basics' || course === 'advanced') quiet(loadGrid());
   });

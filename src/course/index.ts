@@ -25,6 +25,13 @@ import pa4 from './pa4';
 import pa5 from './pa5';
 import pa6 from './pa6';
 import pa7 from './pa7';
+import flow1 from './flow1';
+import flow2 from './flow2';
+import flow3 from './flow3';
+import flow4 from './flow4';
+import flow5 from './flow5';
+import flow6 from './flow6';
+import flow7 from './flow7';
 import pc1 from './pc1';
 import pc2 from './pc2';
 import pc3 from './pc3';
@@ -49,7 +56,7 @@ import di3 from './di3';
 import di4 from './di4';
 import di5 from './di5';
 import di6 from './di6';
-import type { AnyModule, CourseModule, PaModule, PbiModule, PcModule, PptModule, WordModule } from './types';
+import type { AnyModule, CourseModule, FlowModule, PaModule, PbiModule, PcModule, PptModule, WordModule } from './types';
 import word1 from './word1';
 import word2 from './word2';
 import word3 from './word3';
@@ -71,15 +78,16 @@ export const PPT: PptModule[] = [ppt1, ppt2, ppt3, ppt4, ppt5, ppt6];
 export const PPTI: PptModule[] = [pi1, pi2, pi3, pi4, pi5, pi6];
 export const PBI: PbiModule[] = [pbi1, pbi2, pbi3, pbi4, pbi5, pbi6, pbi7];
 export const PA: PaModule[] = [pa1, pa2, pa3, pa4, pa5, pa6, pa7];
+export const FLOW: FlowModule[] = [flow1, flow2, flow3, flow4, flow5, flow6, flow7];
 export const PC: PcModule[] = [pc1, pc2, pc3, pc4, pc5, pc6];
 export const PCI: PcModule[] = [di1, di2, di3, di4, di5, di6];
-export const COURSE: AnyModule[] = [...PC, ...PCI, ...BASICS, ...ADVANCED, ...WORD, ...WORDI, ...PPT, ...PPTI, ...PBI, ...PA];
+export const COURSE: AnyModule[] = [...PC, ...PCI, ...BASICS, ...ADVANCED, ...WORD, ...WORDI, ...PPT, ...PPTI, ...PBI, ...PA, ...FLOW];
 
-export type CourseId = 'pc' | 'pci' | 'basics' | 'advanced' | 'word' | 'wordi' | 'ppt' | 'ppti' | 'pbi' | 'pa';
+export type CourseId = 'pc' | 'pci' | 'basics' | 'advanced' | 'word' | 'wordi' | 'ppt' | 'ppti' | 'pbi' | 'pa' | 'flow';
 
 /** The courses, each with its own page (#/basics, #/advanced, #/word) under the common home page. */
 /** The Office app a course practises: sets its colour and icon. */
-export type AppId = 'pc' | 'excel' | 'word' | 'ppt' | 'pbi' | 'pa';
+export type AppId = 'pc' | 'excel' | 'word' | 'ppt' | 'pbi' | 'pa' | 'flow';
 
 export const APPS: { id: AppId; name: string }[] = [
   { id: 'pc', name: 'Windows' },
@@ -88,6 +96,7 @@ export const APPS: { id: AppId; name: string }[] = [
   { id: 'ppt', name: 'PowerPoint' },
   { id: 'pbi', name: 'Power BI' },
   { id: 'pa', name: 'Power Apps' },
+  { id: 'flow', name: 'Power Automate' },
 ];
 
 export const COURSES: { id: CourseId; app: AppId; level: 'Beginner' | 'Intermediate'; title: string; blurb: string; mark: string; modules: AnyModule[] }[] = [
@@ -173,6 +182,15 @@ export const COURSES: { id: CourseId; app: AppId; level: 'Beginner' | 'Intermedi
     mark: 'fx',
     modules: PA,
   },
+  {
+    id: 'flow',
+    app: 'flow',
+    level: 'Beginner',
+    title: 'Power Automate Basics',
+    blurb: 'Six modules and a final project: triggers and actions, conditions and loops, approvals and reminders, fixing failed runs, and sharing.',
+    mark: '⚡',
+    modules: FLOW,
+  },
 ];
 
 export const courseOf = (m: AnyModule): CourseId => m.course ?? 'basics';
@@ -192,6 +210,7 @@ const NUM_LABEL: Record<CourseId, string> = {
   ppti: 'PowerPoint Intermediate {n}',
   pbi: 'Power BI {n}',
   pa: 'Power Apps {n}',
+  flow: 'Power Automate {n}',
   pc: 'Computer {n}',
   pci: 'Computer Intermediate {n}',
 };
